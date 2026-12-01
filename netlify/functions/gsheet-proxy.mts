@@ -1,14 +1,16 @@
 import type { Config } from '@netlify/functions';
 
-const ALLOWED_PREFIX = 'https://script.google.com/macros/s/';
+const DEFAULT_APPS_SCRIPT_URL =
+  'https://script.google.com/macros/s/AKfycbwAMniw_G4j2DSTxR8mvw2TALYdi4tPtWxtZ412TzmaUBQZQwXruCRLiVCj3KhgFsQB/exec';
 
 export default async (req: Request) => {
   const reqUrl = new URL(req.url);
-  const target = reqUrl.searchParams.get('url') || '';
+  const rawTarget = (reqUrl.searchParams.get('url') || '').trim();
+  const target = rawTarget || DEFAULT_APPS_SCRIPT_URL;
 
-  if (!target.startsWith(ALLOWED_PREFIX)) {
+  if (!target.startsWith('https://script.google.com/')) {
     return Response.json(
-      { error: 'Invalid Apps Script URL (must start with https://script.google.com/macros/s/)' },
+      { error: 'Invalid Apps Script URL (ต้องขึ้นต้นด้วย https://script.google.com/)' },
       { status: 400 }
     );
   }
