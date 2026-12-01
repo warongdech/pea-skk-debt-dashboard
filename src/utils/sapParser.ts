@@ -395,6 +395,19 @@ export function parseZcair019Rows(rows: unknown[][]): Zcair019Record[] {
   return records;
 }
 
+function extractSapReportDate(rows: unknown[][]): Date | null {
+  for (let i = 0; i < Math.min(20, rows.length); i++) {
+    const line = (rows[i] || []).map((c) => String(c || '')).join(' ');
+    const m = line.match(/วันที่หลัก\s*[:：]?\s*(\d{2}\.\d{2}\.\d{4})/) ||
+              line.match(/ประจำวันที่\s*[:：]?\s*(\d{2}\.\d{2}\.\d{4})/);
+    if (m) {
+      const parsed = parseDate(m[1]);
+      if (parsed) return parsed;
+    }
+  }
+  return null;
+}
+
 export async function parseUploadedSapRound(
   files: File[],
   existingStore: DebtStore,
@@ -434,15 +447,18 @@ export async function parseUploadedSapRound(
     const type = detectReportType(file.name, rows);
 
     if (type === 'ZCANR030') {
-      const parsed = parseZcanr030Rows(rows, today);
+      const sapDate = extractSapReportDate(rows) || today;
+      const parsed = parseZcanr030Rows(rows, sapDate);
       nextR030Sum = parsed.summary;
       nextR030Overdue = parsed.overdue;
       summary.push(`ZCANR030 (${file.name}): ค้างชำระ ${parsed.overdue.length.toLocaleString('th-TH')} ราย`);
     } else if (type === 'ZCANR054') {
-      nextN054 = parseZcanr054Rows(rows, today);
+      const sapDate = extractSapReportDate(rows) || today;
+      nextN054 = parseZcanr054Rows(rows, sapDate);
       summary.push(`ZCANR054 (${file.name}): ${nextN054.length.toLocaleString('th-TH')} รายการ`);
     } else if (type === 'ZCAJR001') {
-      nextJ001 = parseZcajr001Rows(rows, today);
+      const sapDate = extractSapReportDate(rows) || today;
+      nextJ001 = parseZcajr001Rows(rows, sapDate);
       summary.push(`ZCAJR001 (${file.name}): ${nextJ001.length.toLocaleString('th-TH')} แผนผ่อน`);
     } else if (type === 'ZCAIR019') {
       const parsed = parseZcair019Rows(rows);

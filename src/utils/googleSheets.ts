@@ -382,13 +382,17 @@ export async function pushStoreToAppsScript(
   const url = appsScriptUrl.trim();
   const proxyUrl = `/api/gsheet-proxy?url=${encodeURIComponent(url)}`;
 
-  const postChunk = async (payload: Record<string, unknown>) => {
+  const postChunk = async (payload: Record<string, unknown>, attempt = 1): Promise<void> => {
     const res = await fetch(proxyUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
     });
     const text = await res.text().catch(() => '');
+    if ((res.status === 504 || res.status === 502) && attempt < 2) {
+      await new Promise((r) => setTimeout(r, 1200));
+      return postChunk(payload, attempt + 1);
+    }
     if (!res.ok) {
       throw new Error(`ส่งข้อมูลไปยัง Apps Script ไม่สำเร็จ (HTTP ${res.status}) ${text.slice(0, 120)}`);
     }
@@ -450,8 +454,8 @@ export async function pushStoreToAppsScript(
     j001Cur: flatJ01,
   });
 
-  // 2. Chunked upload for R030_CUR (2,000 rows per chunk for fast, reliable Apps Script writes)
-  const chunkSize = 2000;
+  // 2. Chunked upload for R030_CUR (1,500 rows per chunk to stay well within Netlify 10s limit)
+  const chunkSize = 1500;
   const total = store.current.zcanr030Overdue.length;
   for (let i = 0; i < total; i += chunkSize) {
     const chunk = store.current.zcanr030Overdue.slice(i, i + chunkSize);
