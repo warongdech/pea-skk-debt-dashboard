@@ -315,8 +315,12 @@ export async function fetchStoreFromGoogleSheet(config: GoogleSheetConfig): Prom
   if (config.mode === 'apps_script') {
     const url = config.appsScriptUrl.trim();
     if (!url) throw new Error('กรุณาระบุ Google Apps Script Web App URL');
-    const proxyUrl = `/api/gsheet-proxy?url=${encodeURIComponent(url)}`;
-    const res = await fetch(proxyUrl);
+    let res: Response;
+    try {
+      res = await fetch(url);
+    } catch {
+      res = await fetch(`/api/gsheet-proxy?url=${encodeURIComponent(url)}`);
+    }
     if (!res.ok) throw new Error(`Apps Script HTTP ${res.status}`);
     raw = await res.json();
   } else {
@@ -373,21 +377,30 @@ export async function fetchStoreFromGoogleSheet(config: GoogleSheetConfig): Prom
   };
 }
 
-/** Chunked push to Apps Script via same-origin Netlify Function proxy (zero CORS issues) */
+/** Chunked push directly to Apps Script (6-min limit, avoids Netlify 10s 504 timeout) */
 export async function pushStoreToAppsScript(
   appsScriptUrl: string,
   store: DebtStore,
   onProgress?: (msg: string, percent?: number) => void
 ): Promise<void> {
   const url = appsScriptUrl.trim();
-  const proxyUrl = `/api/gsheet-proxy?url=${encodeURIComponent(url)}`;
 
   const postChunk = async (payload: Record<string, unknown>, attempt = 1): Promise<void> => {
-    const res = await fetch(proxyUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-    });
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      // Fallback to Netlify proxy if direct call blocked by local network
+      res = await fetch(`/api/gsheet-proxy?url=${encodeURIComponent(url)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+      });
+    }
     const text = await res.text().catch(() => '');
     if ((res.status === 504 || res.status === 502) && attempt < 3) {
       await new Promise((r) => setTimeout(r, 1500 * attempt));
