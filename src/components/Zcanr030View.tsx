@@ -62,8 +62,11 @@ const BUCKET_COLORS: Record<string, string> = {
 
 type SortKey = 'officeName' | 'customerName' | 'billCount' | 'overdueAmount' | 'maxDaysOverdue';
 
-function getCustomerGroup3(acctClass: string): 'priv_small' | 'priv_large' | 'gov_state' {
-  if (acctClass.includes('ราชการ') || acctClass.includes('รัฐวิสาหกิจ')) return 'gov_state';
+type CustomerGroup4 = 'priv_small' | 'priv_large' | 'gov' | 'state_ent';
+
+function getCustomerGroup4(acctClass: string): CustomerGroup4 {
+  if (acctClass.includes('รัฐวิสาหกิจ')) return 'state_ent';
+  if (acctClass.includes('ราชการ')) return 'gov';
   if (acctClass === 'เอกชน - รายใหญ่') return 'priv_large';
   return 'priv_small';
 }
@@ -80,7 +83,9 @@ export function Zcanr030View({
   onOpenFollowup,
 }: Zcanr030ViewProps) {
   const [subOffice, setSubOffice] = useState('ALL');
-  const [group3, setGroup3] = useState<'ALL' | 'priv_small' | 'priv_large' | 'gov_state'>('ALL');
+  const [group4, setGroup4] = useState<'ALL' | CustomerGroup4>('ALL');
+  const [accountScope, setAccountScope] = useState<'ACTIVE' | 'POST121'>('ACTIVE');
+  const [billTypeFilter, setBillTypeFilter] = useState<'ALL' | 'normal' | 'adjusted'>('ALL');
   const [quickFilter, setQuickFilter] = useState<'ALL' | 'MULTI2' | 'OVER1Y' | 'HAS_INST'>('ALL');
   const [followupFilter, setFollowupFilter] = useState<'ALL' | 'TRACKED' | 'UNTRACKED' | 'PROMISED'>('ALL');
   const [search, setSearch] = useState('');
@@ -90,7 +95,8 @@ export function Zcanr030View({
   const pageSize = 25;
 
   useEffect(() => {
-    if (initialPreset === 'gov_state' || initialPreset === 'gov_large') setGroup3('gov_state');
+    if (initialPreset === 'gov') setGroup4('gov');
+    else if (initialPreset === 'post121') setAccountScope('POST121');
     else if (initialPreset === 'multi2') setQuickFilter('MULTI2');
     else if (initialPreset === 'over1y') setQuickFilter('OVER1Y');
     setPage(1);
@@ -129,9 +135,14 @@ export function Zcanr030View({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = customers.filter((c) => {
+      const is121 = Boolean(c.isPostOffset121 || c.dunningLocked);
+      if (accountScope === 'ACTIVE' && is121) return false;
+      if (accountScope === 'POST121' && !is121) return false;
       if (selectedMainOffice !== 'ALL' && c.mainCode !== selectedMainOffice) return false;
       if (subOffice !== 'ALL' && c.officeCode !== subOffice) return false;
-      if (group3 !== 'ALL' && getCustomerGroup3(c.acctClass) !== group3) return false;
+      if (group4 !== 'ALL' && getCustomerGroup4(c.acctClass) !== group4) return false;
+      if (billTypeFilter === 'normal' && c.billCategory === 'adjusted') return false;
+      if (billTypeFilter === 'adjusted' && c.billCategory !== 'adjusted' && c.billCategory !== 'mixed') return false;
       if (quickFilter === 'MULTI2' && c.billCount < 2) return false;
       if (quickFilter === 'OVER1Y' && c.maxDaysOverdue <= 365) return false;
       if (quickFilter === 'HAS_INST' && !c.hasInstallment && !planByCa.has(c.ca)) return false;
@@ -152,18 +163,18 @@ export function Zcanr030View({
       if (sortKey === 'customerName') return a.customerName.localeCompare(b.customerName, 'th') * mult;
       return ((a[sortKey] as number) - (b[sortKey] as number)) * mult;
     });
-  }, [customers, selectedMainOffice, subOffice, group3, quickFilter, followupFilter, search, latestNoteMap, planByCa, sortKey, sortDir]);
+  }, [customers, accountScope, selectedMainOffice, subOffice, group4, billTypeFilter, quickFilter, followupFilter, search, latestNoteMap, planByCa, sortKey, sortDir]);
 
   const stats = useMemo(() => {
     const totalAmt = filtered.reduce((s, c) => s + c.overdueAmount, 0);
     const totalBills = filtered.reduce((s, c) => s + c.billCount, 0);
-    const govState = filtered.filter((c) => getCustomerGroup3(c.acctClass) === 'gov_state');
+    const govOnly = filtered.filter((c) => getCustomerGroup4(c.acctClass) === 'gov');
     const over1y = filtered.filter((c) => c.maxDaysOverdue > 365);
     return {
       totalAmt,
       totalBills,
-      govStateAmt: govState.reduce((s, c) => s + c.overdueAmount, 0),
-      govStateCount: govState.length,
+      govAmt: govOnly.reduce((s, c) => s + c.overdueAmount, 0),
+      govCount: govOnly.length,
       over1yAmt: over1y.reduce((s, c) => s + c.overdueAmount, 0),
       over1yCount: over1y.length,
     };
@@ -258,17 +269,43 @@ export function Zcanr030View({
           </select>
 
           <select
-            value={group3}
+            value={group4}
             onChange={(e) => {
-              setGroup3(e.target.value as 'ALL' | 'priv_small' | 'priv_large' | 'gov_state');
+              setGroup4(e.target.value as 'ALL' | CustomerGroup4);
               setPage(1);
             }}
             className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
           >
-            <option value="ALL">ทุกประเภท (3 กลุ่ม)</option>
-            <option value="priv_small">เอกชน - รายย่อย</option>
-            <option value="priv_large">เอกชน - รายใหญ่</option>
-            <option value="gov_state">ราชการและรัฐวิสาหกิจ</option>
+            <option value="ALL">ทุกประเภท (4 กลุ่ม)</option>
+            <option value="priv_small">เอกชนรายย่อย</option>
+            <option value="priv_large">เอกชนรายใหญ่</option>
+            <option value="gov">ราชการ</option>
+            <option value="state_ent">รัฐวิสาหกิจ</option>
+          </select>
+
+          <select
+            value={billTypeFilter}
+            onChange={(e) => {
+              setBillTypeFilter(e.target.value as 'ALL' | 'normal' | 'adjusted');
+              setPage(1);
+            }}
+            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
+          >
+            <option value="ALL">ค่าไฟปกติ + ปรับปรุง</option>
+            <option value="normal">เฉพาะค่าไฟฟ้าปกติ</option>
+            <option value="adjusted">เฉพาะค่าไฟฟ้าปรับปรุง</option>
+          </select>
+
+          <select
+            value={accountScope}
+            onChange={(e) => {
+              setAccountScope(e.target.value as 'ACTIVE' | 'POST121');
+              setPage(1);
+            }}
+            className="rounded-full bg-violet-50 border border-violet-200 px-3.5 py-2 text-xs font-semibold text-violet-900"
+          >
+            <option value="ACTIVE">ลูกหนี้ค่าไฟฟ้า (ไม่รวมบัญชี 121)</option>
+            <option value="POST121">แยกดูบัญชี 121 / โอนหักแล้ว (ล็อค X)</option>
           </select>
 
           <select
@@ -331,14 +368,14 @@ export function Zcanr030View({
 
         <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-indigo-900 to-indigo-700 shadow-md">
           <div className="flex items-center justify-between text-indigo-200 text-xs font-semibold">
-            <span>ราชการและรัฐวิสาหกิจ</span>
+            <span>ลูกหนี้ราชการ</span>
             <Building2 className="w-4 h-4" />
           </div>
           <div className="mt-2 text-2xl font-extrabold">
-            <AnimatedNumber value={stats.govStateAmt} format="compact" prefix="฿" />
+            <AnimatedNumber value={stats.govAmt} format="compact" prefix="฿" />
           </div>
           <div className="mt-1 text-xs text-indigo-200 tabular-nums">
-            {formatInt(stats.govStateCount)} ราย
+            {formatInt(stats.govCount)} ราย
           </div>
         </div>
 
@@ -470,15 +507,24 @@ export function Zcanr030View({
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       <span
                         className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                          getCustomerGroup3(c.acctClass) === 'gov_state'
+                          getCustomerGroup4(c.acctClass) === 'gov'
                             ? 'bg-violet-100 text-violet-900'
-                            : getCustomerGroup3(c.acctClass) === 'priv_large'
-                              ? 'bg-indigo-100 text-indigo-900'
-                              : 'bg-slate-100 text-slate-700'
+                            : getCustomerGroup4(c.acctClass) === 'state_ent'
+                              ? 'bg-purple-100 text-purple-900'
+                              : getCustomerGroup4(c.acctClass) === 'priv_large'
+                                ? 'bg-indigo-100 text-indigo-900'
+                                : 'bg-slate-100 text-slate-700'
                         }`}
                       >
                         {c.acctClass}
                       </span>
+                      {(c.billCategory === 'adjusted' || c.billCategory === 'mixed') && (
+                        <div className="mt-0.5">
+                          <span className="inline-flex px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">
+                            {c.billCategory === 'adjusted' ? 'ค่าไฟปรับปรุง' : 'ปกติ+ปรับปรุง'}
+                          </span>
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 text-center tabular-nums font-semibold text-slate-700">
                       {c.billCount}

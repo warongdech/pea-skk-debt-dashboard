@@ -86,6 +86,8 @@ export function Zcair019View({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = records.filter((r) => {
+      // เฉพาะเอกชนเท่านั้นที่สามารถโอนหักเงินประกันได้
+      if (r.acctClass.includes('ราชการ') || r.acctClass.includes('รัฐวิสาหกิจ')) return false;
       if (selectedMainOffice !== 'ALL' && r.mainCode !== selectedMainOffice) return false;
       if (subOffice !== 'ALL' && r.officeCode !== subOffice) return false;
       if (wmsFilter !== 'ALL' && r.wmsStatus !== wmsFilter) return false;

@@ -77,18 +77,25 @@ export function ElectricityDashboard({
   );
 
   const metrics = useMemo(() => {
-    const r030 =
+    const r030All =
       selectedMainOffice === 'ALL'
         ? cur.zcanr030Overdue
         : cur.zcanr030Overdue.filter((r) => r.mainCode === selectedMainOffice);
+    // แยกบัญชี 121 / ผ่านการโอนหักเงินประกันไปแล้ว (ล็อค X) ออกจากลูกหนี้ค่าไฟฟ้าปกติ
+    const r030 = r030All.filter((r) => !r.isPostOffset121 && !r.dunningLocked);
+    const r030Post121 = r030All.filter((r) => r.isPostOffset121 || r.dunningLocked);
+
     const r030Sum =
       selectedMainOffice === 'ALL'
         ? cur.zcanr030Summary
         : cur.zcanr030Summary.filter((r) => r.mainCode === selectedMainOffice);
-    const i19 =
+    // ZCAIR019 เฉพาะเอกชนเท่านั้น (ไม่รวมราชการและรัฐวิสาหกิจ)
+    const i19 = (
       selectedMainOffice === 'ALL'
         ? cur.zcair019
-        : cur.zcair019.filter((r) => r.mainCode === selectedMainOffice);
+        : cur.zcair019.filter((r) => r.mainCode === selectedMainOffice)
+    ).filter((r) => !r.acctClass.includes('ราชการ') && !r.acctClass.includes('รัฐวิสาหกิจ'));
+
     const j01 =
       selectedMainOffice === 'ALL'
         ? elecPlans
@@ -96,24 +103,26 @@ export function ElectricityDashboard({
 
     const allBilledAmt = r030Sum.reduce((s, r) => s + r.amount, 0);
     const overdueAmt = r030.reduce((s, r) => s + r.overdueAmount, 0);
+    const post121Amt = r030Post121.reduce((s, r) => s + r.overdueAmount, 0);
+    const adjustedAmt = r030.reduce((s, r) => s + (r.adjustedAmount || 0), 0);
 
-    // 3 Groups: เอกชนรายย่อย / เอกชนรายใหญ่ / ราชการและรัฐวิสาหกิจ
+    // แยก 4 ประเภท: เอกชนรายย่อย / เอกชนรายใหญ่ / ราชการ / รัฐวิสาหกิจ
     const privSmall = r030.filter((r) => r.acctClass === 'เอกชน - รายย่อย');
     const privLarge = r030.filter((r) => r.acctClass === 'เอกชน - รายใหญ่');
-    const govAndState = r030.filter(
-      (r) => r.acctClass.includes('ราชการ') || r.acctClass.includes('รัฐวิสาหกิจ')
-    );
+    const govOnly = r030.filter((r) => r.acctClass.includes('ราชการ'));
+    const stateEnt = r030.filter((r) => r.acctClass.includes('รัฐวิสาหกิจ'));
 
     const privSmallAmt = privSmall.reduce((s, r) => s + r.overdueAmount, 0);
     const privLargeAmt = privLarge.reduce((s, r) => s + r.overdueAmount, 0);
-    const govAndStateAmt = govAndState.reduce((s, r) => s + r.overdueAmount, 0);
+    const govAmt = govOnly.reduce((s, r) => s + r.overdueAmount, 0);
+    const stateEntAmt = stateEnt.reduce((s, r) => s + r.overdueAmount, 0);
 
     const over1y = r030.filter((r) => r.maxDaysOverdue > 365);
     const over1yAmt = over1y.reduce((s, r) => s + r.overdueAmount, 0);
 
     const i19Debt = i19.reduce((s, r) => s + r.debtTotal, 0);
     const i19Dep = i19.reduce((s, r) => s + r.depositAmount, 0);
-    // ครบเกณฑ์ 30 วันจึงดำเนินการโอนหัก
+    // ครบเกณฑ์ 30 วันจึงดำเนินการโอนหัก (เฉพาะเอกชน)
     const i19Eligible30 = i19.filter((r) => r.daysDisconnected >= 30 && r.depositAmount > 0);
     const i19Waiting30 = i19.filter((r) => r.daysDisconnected < 30 && r.depositAmount > 0);
 
@@ -127,12 +136,17 @@ export function ElectricityDashboard({
       allBilledAmt,
       overdueAmt,
       overdueCount: r030.length,
+      post121Count: r030Post121.length,
+      post121Amt,
+      adjustedAmt,
       privSmallAmt,
       privSmallCount: privSmall.length,
       privLargeAmt,
       privLargeCount: privLarge.length,
-      govAndStateAmt,
-      govAndStateCount: govAndState.length,
+      govAmt,
+      govCount: govOnly.length,
+      stateEntAmt,
+      stateEntCount: stateEnt.length,
       over1yCount: over1y.length,
       over1yAmt,
       i19Count: i19.length,
@@ -149,7 +163,7 @@ export function ElectricityDashboard({
     };
   }, [cur, elecPlans, selectedMainOffice]);
 
-  // Dedicated D051 / D052 / D053 comparison chart data
+  // Dedicated D051 / D052 / D053 comparison chart data (4 Groups, excluding GL 121)
   const mainOfficeChartData = useMemo(() => {
     const groups: { code: MainOfficeCode; label: string }[] = [
       { code: 'D051', label: 'D051 กฟจ.สกลนคร (6 สาขา)' },
@@ -157,9 +171,14 @@ export function ElectricityDashboard({
       { code: 'D053', label: 'D053 พรรณานิคม (2 สาขา)' },
     ];
     return groups.map((g) => {
-      const r030 = cur.zcanr030Overdue.filter((r) => r.mainCode === g.code);
+      const r030 = cur.zcanr030Overdue.filter(
+        (r) => r.mainCode === g.code && !r.isPostOffset121 && !r.dunningLocked
+      );
       const gov = r030
-        .filter((r) => r.acctClass.includes('ราชการ') || r.acctClass.includes('รัฐวิสาหกิจ'))
+        .filter((r) => r.acctClass.includes('ราชการ'))
+        .reduce((s, r) => s + r.overdueAmount, 0);
+      const stateEnt = r030
+        .filter((r) => r.acctClass.includes('รัฐวิสาหกิจ'))
         .reduce((s, r) => s + r.overdueAmount, 0);
       const privL = r030
         .filter((r) => r.acctClass === 'เอกชน - รายใหญ่')
@@ -171,9 +190,9 @@ export function ElectricityDashboard({
         code: g.code,
         label: g.label,
         gov: Math.round(gov),
+        stateEnt: Math.round(stateEnt),
         privL: Math.round(privL),
         privS: Math.round(privS),
-        total: Math.round(gov + privL + privS),
       };
     });
   }, [cur.zcanr030Overdue]);
@@ -395,16 +414,25 @@ export function ElectricityDashboard({
             </div>
           </div>
 
-          {/* Stacked Progress Bar: 3 Groups */}
+          {/* Stacked Progress Bar: 4 Groups */}
           <div className="mt-5 space-y-2">
-            <div className="text-xs font-semibold text-slate-600">
-              สัดส่วนหนี้ค่าไฟฟ้าแยก 3 ประเภทผู้ใช้ไฟ
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
+              <span>สัดส่วนหนี้ค่าไฟฟ้าแยก 4 ประเภท (ไม่รวมบัญชี 121)</span>
+              {metrics.post121Count > 0 && (
+                <button
+                  type="button"
+                  onClick={() => jump('zcanr030', 'post121')}
+                  className="text-[11px] text-violet-800 hover:underline cursor-pointer"
+                >
+                  แยกบัญชี 121/ล็อค X ({formatInt(metrics.post121Count)} ราย)
+                </button>
+              )}
             </div>
             <div className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
               <div
-                style={{ width: `${(metrics.govAndStateAmt / (metrics.overdueAmt || 1)) * 100}%` }}
+                style={{ width: `${(metrics.govAmt / (metrics.overdueAmt || 1)) * 100}%` }}
                 className="bg-violet-800"
-                title={`ราชการและรัฐวิสาหกิจ: ฿${formatTHB(metrics.govAndStateAmt)}`}
+                title={`ราชการ: ฿${formatTHB(metrics.govAmt)}`}
               />
               <div
                 style={{ width: `${(metrics.privSmallAmt / (metrics.overdueAmt || 1)) * 100}%` }}
@@ -416,13 +444,18 @@ export function ElectricityDashboard({
                 className="bg-slate-500"
                 title={`เอกชนรายใหญ่: ฿${formatTHB(metrics.privLargeAmt)}`}
               />
+              <div
+                style={{ width: `${(metrics.stateEntAmt / (metrics.overdueAmt || 1)) * 100}%` }}
+                className="bg-purple-400"
+                title={`รัฐวิสาหกิจ: ฿${formatTHB(metrics.stateEntAmt)}`}
+              />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px]">
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
               <span className="flex items-center gap-1.5 text-slate-600">
                 <span className="w-2.5 h-2.5 rounded-full bg-violet-800 shrink-0" />
-                ราชการ/รัฐวิสาหกิจ{' '}
+                ราชการ{' '}
                 <strong className="text-slate-900 tabular-nums">
-                  {formatPct(metrics.govAndStateAmt, metrics.overdueAmt)}
+                  {formatPct(metrics.govAmt, metrics.overdueAmt)}
                 </strong>
               </span>
               <span className="flex items-center gap-1.5 text-slate-600">
@@ -437,6 +470,13 @@ export function ElectricityDashboard({
                 เอกชนรายใหญ่{' '}
                 <strong className="text-slate-900 tabular-nums">
                   {formatPct(metrics.privLargeAmt, metrics.overdueAmt)}
+                </strong>
+              </span>
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <span className="w-2.5 h-2.5 rounded-full bg-purple-400 shrink-0" />
+                รัฐวิสาหกิจ{' '}
+                <strong className="text-slate-900 tabular-nums">
+                  {formatPct(metrics.stateEntAmt, metrics.overdueAmt)}
                 </strong>
               </span>
             </div>
@@ -475,7 +515,7 @@ export function ElectricityDashboard({
 
         <button
           type="button"
-          onClick={() => jump('zcanr030', 'gov_state')}
+          onClick={() => jump('zcanr030', 'gov')}
           style={{ '--card-accent': '#4338CA' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
@@ -484,14 +524,14 @@ export function ElectricityDashboard({
               <div className="card-icon-badge w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-800 border border-indigo-200/60 flex items-center justify-center">
                 <Building2 className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-indigo-800">GOV &amp; STATE</span>
+              <span className="card-muted text-[11px] font-bold text-indigo-800">GOVERNMENT</span>
             </div>
-            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ราชการและรัฐวิสาหกิจ</h3>
+            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ลูกหนี้ราชการค้างชำระ</h3>
             <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
-              <AnimatedNumber value={metrics.govAndStateAmt} format="compact" prefix="฿" />
+              <AnimatedNumber value={metrics.govAmt} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
-              {formatInt(metrics.govAndStateCount)} ราย ({formatPct(metrics.govAndStateAmt, metrics.overdueAmt)})
+              {formatInt(metrics.govCount)} ราย • รัฐวิสาหกิจ {formatInt(metrics.stateEntCount)} ราย
             </p>
           </div>
           <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-indigo-800">
@@ -560,10 +600,10 @@ export function ElectricityDashboard({
         <div className="mb-4">
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-violet-800" />
-            เปรียบเทียบลูกหนี้ค่าไฟฟ้าค้างชำระ แยก กฟฟ. D051 / D052 / D053 (3 ประเภทผู้ใช้ไฟ)
+            เปรียบเทียบลูกหนี้ค่าไฟฟ้าค้างชำระ แยก กฟฟ. D051 / D052 / D053 (4 ประเภทผู้ใช้ไฟ)
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            แสดงยอดค้างชำระแยกชัดเจนระหว่าง D051 (กฟจ.สกลนคร), D052 (อากาศอำนวย) และ D053 (พรรณานิคม)
+            แสดงยอดค้างชำระแยกชัดเจนระหว่าง D051 (กฟจ.สกลนคร), D052 (อากาศอำนวย) และ D053 (พรรณานิคม) — ไม่รวมบัญชี 121
           </p>
         </div>
         <div className="h-64 w-full">
@@ -574,9 +614,10 @@ export function ElectricityDashboard({
               <YAxis tickFormatter={(v) => formatCompactTHB(v)} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
               <Tooltip formatter={(v) => `฿${formatTHB(Number(v ?? 0))}`} />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
-              <Bar dataKey="gov" name="ราชการและรัฐวิสาหกิจ" fill="#5B21B6" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="privS" name="เอกชน - รายย่อย" fill="#6366F1" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="privL" name="เอกชน - รายใหญ่" fill="#64748B" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="gov" name="ราชการ" fill="#5B21B6" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="privS" name="เอกชนรายย่อย" fill="#6366F1" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="privL" name="เอกชนรายใหญ่" fill="#64748B" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="stateEnt" name="รัฐวิสาหกิจ" fill="#A855F7" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

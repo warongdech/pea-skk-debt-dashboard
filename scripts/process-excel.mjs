@@ -90,8 +90,12 @@ function parseZcanr030(filePath) {
     const daysOverdue = dueDateObj ? diffDays(REF_DATE, dueDateObj) : 0;
     const bucket = getAgingBucket(daysOverdue);
     const hasInstallment = Boolean(String(r[19] || '').trim());
+    const docType = String(r[20] || '').trim().toUpperCase();
+    const glAccount = String(r[21] || '').trim();
     const paymentMethod = String(r[22] || '').trim();
     const dunningLocked = String(r[24] || '').trim().toUpperCase() === 'X';
+    const isPostOffset121 = glAccount.startsWith('121') || dunningLocked;
+    const isAdjusted = docType !== 'IN' || glAccount === '12010020';
 
     // Summary aggregation (ALL 150k rows)
     const sumKey = `${officeCode}|${acctClass}|${bucket}`;
@@ -134,17 +138,32 @@ function parseZcanr030(filePath) {
           oldestDueDate: dueStr,
           dunningLocked,
           hasInstallment,
+          glAccount,
+          isPostOffset121,
+          billCategory: isAdjusted ? 'adjusted' : 'normal',
+          normalAmount: 0,
+          adjustedAmount: 0,
         };
         overdueMap.set(ca, cRow);
       }
       cRow.billCount += 1;
       cRow.overdueAmount = Math.round((cRow.overdueAmount + amount) * 100) / 100;
+      if (isAdjusted) {
+        cRow.adjustedAmount = Math.round((cRow.adjustedAmount + amount) * 100) / 100;
+      } else {
+        cRow.normalAmount = Math.round((cRow.normalAmount + amount) * 100) / 100;
+      }
+      if (cRow.normalAmount > 0 && cRow.adjustedAmount > 0) cRow.billCategory = 'mixed';
+      else if (cRow.adjustedAmount > 0) cRow.billCategory = 'adjusted';
+      else cRow.billCategory = 'normal';
+
       if (daysOverdue > cRow.maxDaysOverdue) {
         cRow.maxDaysOverdue = daysOverdue;
         cRow.agingBucket = bucket;
         cRow.oldestDueDate = dueStr;
       }
       if (dunningLocked) cRow.dunningLocked = true;
+      if (isPostOffset121) cRow.isPostOffset121 = true;
       if (hasInstallment) cRow.hasInstallment = true;
     }
   }
@@ -338,7 +357,10 @@ function parseZcair019File(filePath, mainCode) {
               ? 'partial_offset'
               : 'no_deposit';
 
-        records.push(current);
+        // เฉพาะเอกชนเท่านั้นที่สามารถโอนหักเงินประกันได้ (ไม่รวมราชการและรัฐวิสาหกิจ)
+        if (!current.acctClass.includes('ราชการ') && !current.acctClass.includes('รัฐวิสาหกิจ')) {
+          records.push(current);
+        }
         current = null;
       }
     } else if (/^\d+$/.test(col1)) {

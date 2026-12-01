@@ -60,6 +60,11 @@ export interface Zcanr030OverdueCustomer {
   oldestDueDate: string;
   dunningLocked: boolean;
   hasInstallment: boolean;
+  glAccount?: string;
+  isPostOffset121?: boolean; // บัญชี 121 หรือ ล็อค X (ผ่านการโอนหักเงินประกันแล้ว)
+  billCategory?: 'normal' | 'adjusted' | 'mixed'; // ค่าไฟฟ้าปกติ vs ค่าไฟฟ้าปรับปรุง
+  normalAmount?: number;
+  adjustedAmount?: number;
 }
 
 /** ZCANR054: รายงานรายการลูกหนี้อื่น/การค้าอื่น */
