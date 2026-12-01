@@ -68,7 +68,11 @@ export function SapUploadModal({
       );
 
       onStoreUpdated(nextStore, `อัปเดตรอบใหม่ (${files.length} ไฟล์)`);
-      const logs = [...summary, 'บันทึกสถิติรอบใหม่ลงตาราง HISTORY เพื่อติดตามแนวโน้มรายรอบแล้ว'];
+      const logs = [
+        `วันที่หลักจากรายงาน: ${nextStore.current.reportDateThai} (${nextStore.current.reportDate})`,
+        ...summary,
+        'บันทึกสถิติรอบใหม่ลงตาราง HISTORY เพื่อติดตามแนวโน้มรายรอบแล้ว',
+      ];
 
       if (willSync) {
         setProgressPct(42);

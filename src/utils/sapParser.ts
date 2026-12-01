@@ -23,7 +23,7 @@ function parseDate(val: unknown): Date | null {
     return isNaN(d.getTime()) ? null : d;
   }
   const s = String(val).trim();
-  const m = s.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  const m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
   if (!m) return null;
   let y = parseInt(m[3], 10);
   if (y > 2400) y -= 543;
@@ -397,12 +397,25 @@ export function parseZcair019Rows(rows: unknown[][]): Zcair019Record[] {
 
 function extractSapReportDate(rows: unknown[][]): Date | null {
   for (let i = 0; i < Math.min(20, rows.length); i++) {
-    const line = (rows[i] || []).map((c) => String(c || '')).join(' ');
-    const m = line.match(/วันที่หลัก\s*[:：]?\s*(\d{2}\.\d{2}\.\d{4})/) ||
-              line.match(/ประจำวันที่\s*[:：]?\s*(\d{2}\.\d{2}\.\d{4})/);
+    const row = rows[i] || [];
+    const line = row.map((c) => String(c || '')).join(' ');
+    const m =
+      line.match(/วันที่หลัก\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/) ||
+      line.match(/ประจำวันที่\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/) ||
+      line.match(/ณ\s*วันที่\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/) ||
+      line.match(/Key\s*Date\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i);
     if (m) {
       const parsed = parseDate(m[1]);
       if (parsed) return parsed;
+    }
+    // Fallback: if a cell contains the label and an adjacent cell has an Excel date serial
+    if (/วันที่หลัก|ประจำวันที่|ณ\s*วันที่/.test(line)) {
+      for (const cell of row) {
+        if (typeof cell === 'number' && cell > 25000) {
+          const parsed = parseDate(cell);
+          if (parsed) return parsed;
+        }
+      }
     }
   }
   return null;
@@ -465,6 +478,8 @@ export async function parseUploadedSapRound(
       nextJ001 = parseZcajr001Rows(rows, sapDate);
       summary.push(`ZCAJR001 (${file.name}): ${nextJ001.length.toLocaleString('th-TH')} แผนผ่อน`);
     } else if (type === 'ZCAIR019') {
+      const sapDate = extractSapReportDate(rows);
+      if (sapDate && !detectedReportDate) detectedReportDate = sapDate;
       const parsed = parseZcair019Rows(rows);
       const officesFound = new Set(parsed.map((p) => p.mainCode));
       for (const mc of officesFound) {
