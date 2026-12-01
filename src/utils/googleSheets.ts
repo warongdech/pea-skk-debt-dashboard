@@ -388,9 +388,22 @@ export async function pushStoreToAppsScript(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
     });
+    const text = await res.text().catch(() => '');
     if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw new Error(`ส่งข้อมูลไปยัง Apps Script ไม่สำเร็จ (HTTP ${res.status}) ${errText.slice(0, 120)}`);
+      throw new Error(`ส่งข้อมูลไปยัง Apps Script ไม่สำเร็จ (HTTP ${res.status}) ${text.slice(0, 120)}`);
+    }
+    try {
+      const json = JSON.parse(text) as { ok?: boolean; error?: string };
+      if (json.ok !== true) {
+        throw new Error(json.error || 'Apps Script ไม่ได้ตอบกลับ ok: true');
+      }
+    } catch (parseErr) {
+      if (text.trim().startsWith('<')) {
+        throw new Error(
+          'Apps Script ตอบกลับเป็นหน้า HTML (ไม่ได้เปิดสิทธิ์ "ทุกคน / Anyone") — กรุณาไปที่ Apps Script > Deploy > Manage deployments > เปลี่ยน Who has access เป็น "ทุกคน (Anyone)"'
+        );
+      }
+      throw parseErr instanceof Error ? parseErr : new Error('Apps Script ตอบกลับรูปแบบไม่ถูกต้อง');
     }
   };
 
