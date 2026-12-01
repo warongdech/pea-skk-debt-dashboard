@@ -424,8 +424,8 @@ export async function pushStoreToAppsScript(
     }
   };
 
-  // 1. Rotate CUR -> PREV and write META + HISTORY + R030_SUMMARY + I019_CUR + N054_CUR + J001_CUR
-  onProgress?.('กำลังหมุนรอบเดิมเป็น PREVIOUS และบันทึกข้อมูลหลักลง Google Sheets...', 42);
+  // 1. Clear old current sheets and write META + HISTORY + R030_SUMMARY + I019_CUR + N054_CUR + J001_CUR
+  onProgress?.('กำลังล้างข้อมูลรอบเก่า บันทึกสรุป HISTORY และข้อมูลหลักลง Google Sheets...', 42);
   const flatJ01 = store.current.zcajr001Plans.flatMap((p) =>
     p.installments.map((inst) => ({
       planDoc: p.planDoc,
@@ -467,23 +467,16 @@ export async function pushStoreToAppsScript(
     j001Cur: flatJ01,
   });
 
-  // 2. Chunked upload for actionable R030_CUR (exclude 1-30d single-bill private small noise for 4x faster sync)
-  const actionableR030 = store.current.zcanr030Overdue.filter(
-    (r) =>
-      r.maxDaysOverdue > 30 ||
-      r.billCount >= 2 ||
-      r.acctClass !== 'เอกชน - รายย่อย' ||
-      r.isPostOffset121 ||
-      r.dunningLocked
-  );
-  const chunkSize = 1500;
-  const total = actionableR030.length;
+  // 2. Chunked upload for ALL R030_CUR rows (100% of current round; clears old rows on first chunk)
+  const allR030 = store.current.zcanr030Overdue;
+  const chunkSize = 2000;
+  const total = allR030.length;
   for (let i = 0; i < total; i += chunkSize) {
-    const chunk = actionableR030.slice(i, i + chunkSize);
+    const chunk = allR030.slice(i, i + chunkSize);
     const sent = Math.min(i + chunkSize, total);
     const pct = total > 0 ? Math.min(99, Math.round(45 + (sent / total) * 54)) : 99;
     onProgress?.(
-      `กำลังส่งรายชื่อเป้าหมาย ZCANR030 (${sent.toLocaleString('th-TH')} / ${total.toLocaleString('th-TH')} ราย)...`,
+      `กำลังส่งรายชื่อค้างชำระ ZCANR030 ทั้งหมด (${sent.toLocaleString('th-TH')} / ${total.toLocaleString('th-TH')} ราย)...`,
       pct
     );
     await postChunk({
