@@ -36,8 +36,8 @@ export function getTimelineForKey(notes: FollowupNote[], recordKey: string): Fol
 
 export async function fetchFollowupNotesFromSheet(config: GoogleSheetConfig): Promise<FollowupNote[]> {
   if (config.mode === 'apps_script' && config.appsScriptUrl.trim()) {
-    const url = `${config.appsScriptUrl.trim()}?action=get_notes`;
-    const res = await fetch(url);
+    const target = `${config.appsScriptUrl.trim()}?action=get_notes`;
+    const res = await fetch(`/api/gsheet-proxy?url=${encodeURIComponent(target)}`);
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data.notes) ? (data.notes as FollowupNote[]) : [];
@@ -93,7 +93,8 @@ export async function pushFollowupNoteToSheet(
   if (config.mode !== 'apps_script' || !config.appsScriptUrl.trim()) {
     return false;
   }
-  const res = await fetch(config.appsScriptUrl.trim(), {
+  const proxyUrl = `/api/gsheet-proxy?url=${encodeURIComponent(config.appsScriptUrl.trim())}`;
+  const res = await fetch(proxyUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ action: 'append_followup_note', note }),

@@ -315,7 +315,8 @@ export async function fetchStoreFromGoogleSheet(config: GoogleSheetConfig): Prom
   if (config.mode === 'apps_script') {
     const url = config.appsScriptUrl.trim();
     if (!url) throw new Error('กรุณาระบุ Google Apps Script Web App URL');
-    const res = await fetch(url);
+    const proxyUrl = `/api/gsheet-proxy?url=${encodeURIComponent(url)}`;
+    const res = await fetch(proxyUrl);
     if (!res.ok) throw new Error(`Apps Script HTTP ${res.status}`);
     raw = await res.json();
   } else {
@@ -372,20 +373,25 @@ export async function fetchStoreFromGoogleSheet(config: GoogleSheetConfig): Prom
   };
 }
 
-/** Chunked push to Apps Script so even 27,865 rows of ZCANR030 never time out */
+/** Chunked push to Apps Script via same-origin Netlify Function proxy (zero CORS issues) */
 export async function pushStoreToAppsScript(
   appsScriptUrl: string,
   store: DebtStore,
   onProgress?: (msg: string) => void
 ): Promise<void> {
   const url = appsScriptUrl.trim();
+  const proxyUrl = `/api/gsheet-proxy?url=${encodeURIComponent(url)}`;
+
   const postChunk = async (payload: Record<string, unknown>) => {
-    const res = await fetch(url, {
+    const res = await fetch(proxyUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) throw new Error(`Apps Script HTTP ${res.status}`);
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`ส่งข้อมูลไปยัง Apps Script ไม่สำเร็จ (HTTP ${res.status}) ${errText.slice(0, 120)}`);
+    }
   };
 
   // 1. Rotate CUR -> PREV and write META + HISTORY + R030_SUMMARY + I019_CUR + N054_CUR + J001_CUR
@@ -431,8 +437,8 @@ export async function pushStoreToAppsScript(
     j001Cur: flatJ01,
   });
 
-  // 2. Chunked upload for R030_CUR (4,000 rows per chunk)
-  const chunkSize = 4000;
+  // 2. Chunked upload for R030_CUR (2,000 rows per chunk for fast, reliable Apps Script writes)
+  const chunkSize = 2000;
   const total = store.current.zcanr030Overdue.length;
   for (let i = 0; i < total; i += chunkSize) {
     const chunk = store.current.zcanr030Overdue.slice(i, i + chunkSize);
