@@ -95,7 +95,10 @@ export function Zcanr030View({
   const pageSize = 25;
 
   useEffect(() => {
-    if (initialPreset === 'gov') setGroup4('gov');
+    if (initialPreset === 'priv_small') setGroup4('priv_small');
+    else if (initialPreset === 'priv_large') setGroup4('priv_large');
+    else if (initialPreset === 'gov') setGroup4('gov');
+    else if (initialPreset === 'state_ent') setGroup4('state_ent');
     else if (initialPreset === 'post121') setAccountScope('POST121');
     else if (initialPreset === 'multi2') setQuickFilter('MULTI2');
     else if (initialPreset === 'over1y') setQuickFilter('OVER1Y');

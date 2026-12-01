@@ -7,9 +7,12 @@ import {
   Building2,
   CalendarClock,
   Download,
+  Factory,
+  Landmark,
+  Lock,
   ShieldCheck,
   Sparkles,
-  Zap,
+  Users,
 } from 'lucide-react';
 import {
   Bar,
@@ -484,27 +487,30 @@ export function ElectricityDashboard({
         </div>
       </section>
 
-      {/* 4 COHESIVE BENTO CARDS (PEA Violet & Slate Analogous Palette) */}
+      {/* 4 MAIN COHESIVE BENTO CARDS (4 ประเภทลูกหนี้ค่าไฟฟ้า) */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 animate-fade-up-delay-2">
+        {/* 1. เอกชนรายย่อย */}
         <button
           type="button"
-          onClick={() => jump('zcanr030')}
+          onClick={() => jump('zcanr030', 'priv_small')}
           style={{ '--card-accent': '#5B21B6' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
               <div className="card-icon-badge w-11 h-11 rounded-2xl bg-violet-50 text-violet-800 border border-violet-200/60 flex items-center justify-center">
-                <Zap className="w-5 h-5" />
+                <Users className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-violet-800">ZCANR030</span>
+              <span className="card-muted text-[11px] font-bold text-violet-800">เอกชนรายย่อย</span>
             </div>
-            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ลูกหนี้ค่าไฟฟ้าค้างชำระ</h3>
+            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">
+              ลูกหนี้ค่าไฟฟ้าค้างชำระ เอกชนรายย่อย
+            </h3>
             <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
-              <AnimatedNumber value={metrics.overdueAmt} format="compact" prefix="฿" />
+              <AnimatedNumber value={metrics.privSmallAmt} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
-              {formatInt(metrics.overdueCount)} ราย • ค้าง &gt;1 ปี ฿{formatCompactTHB(metrics.over1yAmt)}
+              {formatInt(metrics.privSmallCount)} ราย ({formatPct(metrics.privSmallAmt, metrics.overdueAmt)})
             </p>
           </div>
           <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-violet-800">
@@ -513,85 +519,178 @@ export function ElectricityDashboard({
           </div>
         </button>
 
+        {/* 2. เอกชนรายใหญ่ */}
         <button
           type="button"
-          onClick={() => jump('zcanr030', 'gov')}
+          onClick={() => jump('zcanr030', 'priv_large')}
           style={{ '--card-accent': '#4338CA' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
               <div className="card-icon-badge w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-800 border border-indigo-200/60 flex items-center justify-center">
-                <Building2 className="w-5 h-5" />
+                <Factory className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-indigo-800">GOVERNMENT</span>
+              <span className="card-muted text-[11px] font-bold text-indigo-800">เอกชนรายใหญ่</span>
             </div>
-            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ลูกหนี้ราชการค้างชำระ</h3>
+            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">
+              ลูกหนี้ค่าไฟฟ้า เอกชนรายใหญ่
+            </h3>
             <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
-              <AnimatedNumber value={metrics.govAmt} format="compact" prefix="฿" />
+              <AnimatedNumber value={metrics.privLargeAmt} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
-              {formatInt(metrics.govCount)} ราย • รัฐวิสาหกิจ {formatInt(metrics.stateEntCount)} ราย
+              {formatInt(metrics.privLargeCount)} ราย ({formatPct(metrics.privLargeAmt, metrics.overdueAmt)})
             </p>
           </div>
           <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-indigo-800">
-            <span>ติดตามหน่วยงานราชการ</span>
+            <span>ตรวจสอบผู้ใช้ไฟรายใหญ่</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
         </button>
 
+        {/* 3. หน่วยงานราชการ */}
         <button
           type="button"
-          onClick={() => jump('zcair019', 'eligible30')}
+          onClick={() => jump('zcanr030', 'gov')}
           style={{ '--card-accent': '#334155' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
               <div className="card-icon-badge w-11 h-11 rounded-2xl bg-slate-100 text-slate-800 border border-slate-200 flex items-center justify-center">
-                <ShieldCheck className="w-5 h-5" />
+                <Building2 className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-slate-700">ZCAIR019 (≥30 วัน)</span>
+              <span className="card-muted text-[11px] font-bold text-slate-700">ราชการ</span>
             </div>
-            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ครบ 30 วันพร้อมโอนหัก</h3>
+            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">
+              ลูกหนี้หน่วยงานราชการ
+            </h3>
             <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
-              <AnimatedNumber value={metrics.i19Eligible30Count} format="int" suffix=" ราย" />
+              <AnimatedNumber value={metrics.govAmt} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
-              เงินประกัน ฿{formatCompactTHB(metrics.i19Eligible30Dep)} • รอครบ 30 วัน {formatInt(metrics.i19Waiting30Count)} ราย
+              {formatInt(metrics.govCount)} ราย ({formatPct(metrics.govAmt, metrics.overdueAmt)})
             </p>
           </div>
           <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-slate-800">
-            <span>บริหารจัดการโอนหักหนี้</span>
+            <span>ติดตามหน่วยงานราชการ</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
         </button>
 
+        {/* 4. รัฐวิสาหกิจ */}
         <button
           type="button"
-          onClick={() => jump('zcajr001')}
+          onClick={() => jump('zcanr030', 'state_ent')}
           style={{ '--card-accent': '#6D28D9' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
               <div className="card-icon-badge w-11 h-11 rounded-2xl bg-purple-50 text-purple-800 border border-purple-200/60 flex items-center justify-center">
-                <CalendarClock className="w-5 h-5" />
+                <Landmark className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-purple-800">ZCAJR001 (ค่าไฟ)</span>
+              <span className="card-muted text-[11px] font-bold text-purple-800">รัฐวิสาหกิจ</span>
             </div>
-            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ผ่อนชำระหนี้ค่าไฟฟ้า</h3>
+            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">
+              ลูกหนี้รัฐวิสาหกิจ
+            </h3>
             <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
-              <AnimatedNumber value={metrics.j01Amt} format="compact" prefix="฿" />
+              <AnimatedNumber value={metrics.stateEntAmt} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
-              {formatInt(metrics.j01PlanCount)} แผน • เลยกำหนด {formatInt(metrics.j01OverduePlans)} แผน
+              {formatInt(metrics.stateEntCount)} ราย ({formatPct(metrics.stateEntAmt, metrics.overdueAmt)})
             </p>
           </div>
           <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-purple-800">
-            <span>เลยกำหนด ฿{formatCompactTHB(metrics.j01OverdueAmt)}</span>
+            <span>ติดตามรัฐวิสาหกิจ</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
+        </button>
+      </section>
+
+      {/* 3 COMPACT ACTION CARDS (การ์ดเล็ก) */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-fade-up-delay-2">
+        {/* 1. ครบ 30 วัน พร้อมโอนหัก */}
+        <button
+          type="button"
+          onClick={() => jump('zcair019', 'eligible30')}
+          className="glass-card rounded-2xl px-5 py-4 text-left flex items-center justify-between gap-4 hover:border-violet-300 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-violet-50 text-violet-800 border border-violet-200/60 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-slate-900 truncate">
+                ครบ 30 วัน พร้อมโอนหัก
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-2">
+                <span className="text-lg font-extrabold text-violet-800 tabular-nums">
+                  <AnimatedNumber value={metrics.i19Eligible30Count} format="int" suffix=" ราย" />
+                </span>
+                <span className="text-[11px] text-slate-500 tabular-nums truncate">
+                  เงินประกัน ฿{formatCompactTHB(metrics.i19Eligible30Dep)} (รอ {formatInt(metrics.i19Waiting30Count)})
+                </span>
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-violet-700 group-hover:translate-x-0.5 transition-all shrink-0" />
+        </button>
+
+        {/* 2. บริหารจัดการงานผ่อนชำระหนี้ค่าไฟฟ้า */}
+        <button
+          type="button"
+          onClick={() => jump('zcajr001')}
+          className="glass-card rounded-2xl px-5 py-4 text-left flex items-center justify-between gap-4 hover:border-indigo-300 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200/60 flex items-center justify-center shrink-0">
+              <CalendarClock className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-slate-900 truncate">
+                บริหารจัดการงานผ่อนชำระหนี้ค่าไฟฟ้า
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-2">
+                <span className="text-lg font-extrabold text-indigo-800 tabular-nums">
+                  <AnimatedNumber value={metrics.j01Amt} format="compact" prefix="฿" />
+                </span>
+                <span className="text-[11px] text-slate-500 tabular-nums truncate">
+                  {formatInt(metrics.j01PlanCount)} แผน (เลยกำหนด {formatInt(metrics.j01OverduePlans)})
+                </span>
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-700 group-hover:translate-x-0.5 transition-all shrink-0" />
+        </button>
+
+        {/* 3. ลูกหนี้บัญชี 121 (ล็อค x) */}
+        <button
+          type="button"
+          onClick={() => jump('zcanr030', 'post121')}
+          className="glass-card rounded-2xl px-5 py-4 text-left flex items-center justify-between gap-4 hover:border-slate-400 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-800 border border-slate-200 flex items-center justify-center shrink-0">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-slate-900 truncate">
+                ลูกหนี้บัญชี 121 (ล็อค x)
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-2">
+                <span className="text-lg font-extrabold text-slate-900 tabular-nums">
+                  <AnimatedNumber value={metrics.post121Count} format="int" suffix=" ราย" />
+                </span>
+                <span className="text-[11px] text-slate-500 tabular-nums truncate">
+                  ยอดคงค้าง ฿{formatCompactTHB(metrics.post121Amt)}
+                </span>
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-slate-800 group-hover:translate-x-0.5 transition-all shrink-0" />
         </button>
       </section>
 
