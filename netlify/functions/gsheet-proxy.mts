@@ -3,6 +3,16 @@ import type { Config } from '@netlify/functions';
 const DEFAULT_APPS_SCRIPT_URL =
   'https://script.google.com/macros/s/AKfycbwAMniw_G4j2DSTxR8mvw2TALYdi4tPtWxtZ412TzmaUBQZQwXruCRLiVCj3KhgFsQB/exec';
 
+async function followAppsScriptRedirect(res: Response): Promise<Response> {
+  if (res.status >= 300 && res.status < 400) {
+    const loc = res.headers.get('location');
+    if (loc) {
+      return fetch(loc, { method: 'GET', redirect: 'follow' });
+    }
+  }
+  return res;
+}
+
 export default async (req: Request) => {
   const reqUrl = new URL(req.url);
   const rawTarget = (reqUrl.searchParams.get('url') || '').trim();
@@ -17,10 +27,8 @@ export default async (req: Request) => {
 
   try {
     if (req.method === 'GET') {
-      const upstream = await fetch(target, {
-        method: 'GET',
-        redirect: 'follow',
-      });
+      const first = await fetch(target, { method: 'GET', redirect: 'manual' });
+      const upstream = await followAppsScriptRedirect(first);
       const text = await upstream.text();
       return new Response(text, {
         status: upstream.status,
@@ -30,12 +38,13 @@ export default async (req: Request) => {
 
     if (req.method === 'POST') {
       const bodyText = await req.text();
-      const upstream = await fetch(target, {
+      const first = await fetch(target, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: bodyText,
-        redirect: 'follow',
+        redirect: 'manual',
       });
+      const upstream = await followAppsScriptRedirect(first);
       const text = await upstream.text();
       return new Response(text || JSON.stringify({ ok: upstream.ok }), {
         status: upstream.status,

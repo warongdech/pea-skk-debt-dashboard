@@ -389,8 +389,8 @@ export async function pushStoreToAppsScript(
       body: JSON.stringify(payload),
     });
     const text = await res.text().catch(() => '');
-    if ((res.status === 504 || res.status === 502) && attempt < 2) {
-      await new Promise((r) => setTimeout(r, 1200));
+    if ((res.status === 504 || res.status === 502) && attempt < 3) {
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
       return postChunk(payload, attempt + 1);
     }
     if (!res.ok) {
