@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   CheckCircle2,
   FileSpreadsheet,
-  GitCompareArrows,
   Loader2,
   Upload,
   UploadCloud,
@@ -31,7 +30,6 @@ export function SapUploadModal({
   const [processing, setProcessing] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
   const [progressText, setProgressText] = useState('');
-  const [rotatePrevious, setRotatePrevious] = useState(true);
   const [syncToSheet, setSyncToSheet] = useState(
     Boolean(sheetConfig.mode === 'apps_script' && sheetConfig.appsScriptUrl)
   );
@@ -61,9 +59,8 @@ export function SapUploadModal({
       const { store: nextStore, summary } = await parseUploadedSapRound(
         files,
         store,
-        rotatePrevious,
+        false,
         (pct, msg) => {
-          // Scale parse phase to 0..40% when syncing to Google Sheets, else 0..95%
           const scaled = willSync ? Math.round((pct / 100) * 40) : Math.min(95, pct);
           setProgressPct(scaled);
           setProgressText(msg);
@@ -71,10 +68,7 @@ export function SapUploadModal({
       );
 
       onStoreUpdated(nextStore, `อัปเดตรอบใหม่ (${files.length} ไฟล์)`);
-      const logs = [...summary];
-      if (rotatePrevious) {
-        logs.push('ย้ายข้อมูลรอบก่อนหน้าเป็นฐานเปรียบเทียบ (PREV) เพื่อวิเคราะห์รายเข้าใหม่/ปิดจบแล้ว');
-      }
+      const logs = [...summary, 'บันทึกสถิติรอบใหม่ลงตาราง HISTORY เพื่อติดตามแนวโน้มรายรอบแล้ว'];
 
       if (willSync) {
         setProgressPct(42);
@@ -151,20 +145,6 @@ export function SapUploadModal({
           )}
 
           <div className="space-y-2 pt-1">
-            <label className="flex items-center gap-2 text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={rotatePrevious}
-                disabled={processing}
-                onChange={(e) => setRotatePrevious(e.target.checked)}
-                className="rounded border-slate-300 text-violet-700"
-              />
-              <span className="inline-flex items-center gap-1 font-medium">
-                <GitCompareArrows className="w-3.5 h-3.5 text-violet-700" />
-                เก็บข้อมูลรอบปัจจุบันไว้เป็น "รอบก่อนหน้า (PREV)" เพื่อเปรียบเทียบรายเข้าใหม่/ปิดจบ
-              </span>
-            </label>
-
             {sheetConfig.appsScriptUrl && (
               <label className="flex items-center gap-2 text-slate-700 cursor-pointer">
                 <input
@@ -176,7 +156,7 @@ export function SapUploadModal({
                 />
                 <span className="inline-flex items-center gap-1 font-medium">
                   <UploadCloud className="w-3.5 h-3.5 text-teal-700" />
-                  ส่งข้อมูลรอบใหม่ขึ้น Google Sheets อัตโนมัติ (แบบแบ่งชุดไม่ Timeout)
+                  ส่งข้อมูลรอบใหม่ขึ้น Google Sheets อัตโนมัติ (โหมดเร็ว — บันทึกเฉพาะกลุ่มเป้าหมาย + HISTORY)
                 </span>
               </label>
             )}

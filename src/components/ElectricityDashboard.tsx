@@ -31,7 +31,7 @@ import { computeElectricityDelta } from '../utils/deltaEngine';
 import { formatCompactTHB, formatInt, formatPct, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
-import { SnapshotProgressPanel } from './SnapshotProgressPanel';
+import { RoundHistoryTrendCard } from './RoundHistoryTrendCard';
 import { RecentFollowupsCard } from './RecentFollowupsCard';
 import { Zcanr030View } from './Zcanr030View';
 import { Zcair019View } from './Zcair019View';
@@ -52,8 +52,6 @@ type SubView = 'overview' | 'zcanr030' | 'zcair019' | 'zcajr001';
 
 export function ElectricityDashboard({
   store,
-  isDemoMode,
-  onToggleDemo,
   selectedMainOffice,
   onSelectMainOffice,
   followupNotes,
@@ -722,20 +720,15 @@ export function ElectricityDashboard({
         </div>
       </section>
 
-      {/* SNAPSHOT PROGRESS PANEL */}
-      <SnapshotProgressPanel
-        title="วิเคราะห์ความคืบหน้าลูกหนี้ค่าไฟฟ้ารายรอบ (เข้าใหม่ / ปิดจบ / เปลี่ยนแปลง)"
+      {/* ROUND HISTORY TREND CARD (Single-Round + HISTORY Trend Mode) */}
+      <RoundHistoryTrendCard
+        title="แนวโน้มลูกหนี้ค่าไฟฟ้าค้างชำระรายรอบ (จากประวัติการอัปเดต)"
+        subtitle="บันทึกยอดสรุปอัตโนมัติทุกครั้งที่อัปโหลดข้อมูลรอบใหม่ — โหลดเร็วขึ้น ~4 เท่าโดยไม่ต้องเก็บข้อมูลซ้ำ 2 รอบ"
         accentColor="violet"
-        hasPrevious={Boolean(store.previous)}
-        isDemoMode={isDemoMode}
-        onToggleDemo={onToggleDemo}
-        currDateLabel={cur.reportDateThai}
-        prevDateLabel={store.previous?.reportDateThai || ''}
-        waterfall={waterfall}
         history={store.history}
-        historyMetricKey="elecOverdueAmt"
-        historyCountKey="elecOverdueCA"
-        exportPrefix="Electricity_ZCANR030"
+        amountKey="elecOverdueAmt"
+        countKey="elecOverdueCA"
+        unitLabel="ราย"
       />
 
       {/* RECENT FOLLOW-UPS SUMMARY CARD */}

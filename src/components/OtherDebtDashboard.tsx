@@ -28,7 +28,7 @@ import { computeOtherDebtDelta } from '../utils/deltaEngine';
 import { formatCompactTHB, formatInt, formatPct, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
-import { SnapshotProgressPanel } from './SnapshotProgressPanel';
+import { RoundHistoryTrendCard } from './RoundHistoryTrendCard';
 import { RecentFollowupsCard } from './RecentFollowupsCard';
 import { Zcanr054View } from './Zcanr054View';
 import { Zcajr001View } from './Zcajr001View';
@@ -48,8 +48,6 @@ type SubView = 'overview' | 'zcanr054' | 'zcajr001';
 
 export function OtherDebtDashboard({
   store,
-  isDemoMode,
-  onToggleDemo,
   selectedMainOffice,
   onSelectMainOffice,
   followupNotes,
@@ -492,20 +490,15 @@ export function OtherDebtDashboard({
         </div>
       </section>
 
-      {/* SNAPSHOT PROGRESS PANEL */}
-      <SnapshotProgressPanel
-        title="วิเคราะห์ความคืบหน้าลูกหนี้อื่นรายรอบ (เข้าใหม่ / ปิดจบ / เปลี่ยนแปลง)"
+      {/* ROUND HISTORY TREND CARD (Single-Round + HISTORY Trend Mode) */}
+      <RoundHistoryTrendCard
+        title="แนวโน้มลูกหนี้อื่นรายรอบ (จากประวัติการอัปเดต)"
+        subtitle="บันทึกยอดสรุปอัตโนมัติทุกครั้งที่อัปโหลดข้อมูลรอบใหม่ เพื่อติดตามแนวโน้มลูกหนี้อื่นต่อเนื่อง"
         accentColor="indigo"
-        hasPrevious={Boolean(store.previous)}
-        isDemoMode={isDemoMode}
-        onToggleDemo={onToggleDemo}
-        currDateLabel={cur.reportDateThai}
-        prevDateLabel={store.previous?.reportDateThai || ''}
-        waterfall={waterfall}
         history={store.history}
-        historyMetricKey="otherDebtAmt"
-        historyCountKey="otherDebtCount"
-        exportPrefix="OtherDebt_ZCANR054"
+        amountKey="otherDebtAmt"
+        countKey="otherDebtCount"
+        unitLabel="รายการ"
       />
 
       {/* RECENT FOLLOW-UPS SUMMARY CARD */}

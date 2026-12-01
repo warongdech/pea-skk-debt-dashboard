@@ -467,15 +467,23 @@ export async function pushStoreToAppsScript(
     j001Cur: flatJ01,
   });
 
-  // 2. Chunked upload for R030_CUR (1,500 rows per chunk to stay well within Netlify 10s limit)
+  // 2. Chunked upload for actionable R030_CUR (exclude 1-30d single-bill private small noise for 4x faster sync)
+  const actionableR030 = store.current.zcanr030Overdue.filter(
+    (r) =>
+      r.maxDaysOverdue > 30 ||
+      r.billCount >= 2 ||
+      r.acctClass !== 'เอกชน - รายย่อย' ||
+      r.isPostOffset121 ||
+      r.dunningLocked
+  );
   const chunkSize = 1500;
-  const total = store.current.zcanr030Overdue.length;
+  const total = actionableR030.length;
   for (let i = 0; i < total; i += chunkSize) {
-    const chunk = store.current.zcanr030Overdue.slice(i, i + chunkSize);
+    const chunk = actionableR030.slice(i, i + chunkSize);
     const sent = Math.min(i + chunkSize, total);
     const pct = total > 0 ? Math.min(99, Math.round(45 + (sent / total) * 54)) : 99;
     onProgress?.(
-      `กำลังส่งรายชื่อค้างชำระ ZCANR030 (${sent.toLocaleString('th-TH')} / ${total.toLocaleString('th-TH')} ราย)...`,
+      `กำลังส่งรายชื่อเป้าหมาย ZCANR030 (${sent.toLocaleString('th-TH')} / ${total.toLocaleString('th-TH')} ราย)...`,
       pct
     );
     await postChunk({
