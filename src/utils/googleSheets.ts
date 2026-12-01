@@ -377,7 +377,7 @@ export async function fetchStoreFromGoogleSheet(config: GoogleSheetConfig): Prom
 export async function pushStoreToAppsScript(
   appsScriptUrl: string,
   store: DebtStore,
-  onProgress?: (msg: string) => void
+  onProgress?: (msg: string, percent?: number) => void
 ): Promise<void> {
   const url = appsScriptUrl.trim();
   const proxyUrl = `/api/gsheet-proxy?url=${encodeURIComponent(url)}`;
@@ -408,7 +408,7 @@ export async function pushStoreToAppsScript(
   };
 
   // 1. Rotate CUR -> PREV and write META + HISTORY + R030_SUMMARY + I019_CUR + N054_CUR + J001_CUR
-  onProgress?.('กำลังหมุนรอบเดิมเป็น PREVIOUS และบันทึกข้อมูลหลัก...');
+  onProgress?.('กำลังหมุนรอบเดิมเป็น PREVIOUS และบันทึกข้อมูลหลักลง Google Sheets...', 42);
   const flatJ01 = store.current.zcajr001Plans.flatMap((p) =>
     p.installments.map((inst) => ({
       planDoc: p.planDoc,
@@ -455,8 +455,11 @@ export async function pushStoreToAppsScript(
   const total = store.current.zcanr030Overdue.length;
   for (let i = 0; i < total; i += chunkSize) {
     const chunk = store.current.zcanr030Overdue.slice(i, i + chunkSize);
+    const sent = Math.min(i + chunkSize, total);
+    const pct = total > 0 ? Math.min(99, Math.round(45 + (sent / total) * 54)) : 99;
     onProgress?.(
-      `กำลังส่งรายชื่อค้างชำระ ZCANR030 (${Math.min(i + chunkSize, total).toLocaleString('th-TH')} / ${total.toLocaleString('th-TH')} ราย)...`
+      `กำลังส่งรายชื่อค้างชำระ ZCANR030 (${sent.toLocaleString('th-TH')} / ${total.toLocaleString('th-TH')} ราย)...`,
+      pct
     );
     await postChunk({
       action: 'append_r030_chunk',

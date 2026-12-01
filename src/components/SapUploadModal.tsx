@@ -57,12 +57,15 @@ export function SapUploadModal({
     setProgressText('กำลังเตรียมอ่านและกรองข้อมูล กฟฟ. D051–D053 จากไฟล์ SAP...');
 
     try {
+      const willSync = Boolean(syncToSheet && sheetConfig.appsScriptUrl.trim());
       const { store: nextStore, summary } = await parseUploadedSapRound(
         files,
         store,
         rotatePrevious,
         (pct, msg) => {
-          setProgressPct(pct);
+          // Scale parse phase to 0..40% when syncing to Google Sheets, else 0..95%
+          const scaled = willSync ? Math.round((pct / 100) * 40) : Math.min(95, pct);
+          setProgressPct(scaled);
           setProgressText(msg);
         }
       );
@@ -73,9 +76,12 @@ export function SapUploadModal({
         logs.push('ย้ายข้อมูลรอบก่อนหน้าเป็นฐานเปรียบเทียบ (PREV) เพื่อวิเคราะห์รายเข้าใหม่/ปิดจบแล้ว');
       }
 
-      if (syncToSheet && sheetConfig.appsScriptUrl.trim()) {
-        setProgressPct(92);
-        await pushStoreToAppsScript(sheetConfig.appsScriptUrl, nextStore, (msg) => setProgressText(msg));
+      if (willSync) {
+        setProgressPct(42);
+        await pushStoreToAppsScript(sheetConfig.appsScriptUrl, nextStore, (msg, pct) => {
+          setProgressText(msg);
+          if (typeof pct === 'number') setProgressPct(pct);
+        });
         logs.push('ซิงค์ข้อมูลรอบใหม่ขึ้น Google Sheets เรียบร้อยแล้ว');
       }
 
@@ -193,7 +199,7 @@ export function SapUploadModal({
                 />
               </div>
               <p className="text-[11px] text-violet-700/80">
-                * ไฟล์ ZCANR030 ขนาด ~20 MB อาจใช้เวลาประมาณ 15–25 วินาที กรุณารอสักครู่
+                * กำลังทยอยบันทึกข้อมูลลง Google Sheets ทีละ 2,000 รายการ กรุณาอย่าปิดหน้าต่างนี้จนกว่าจะครบ 100%
               </p>
             </div>
           )}
