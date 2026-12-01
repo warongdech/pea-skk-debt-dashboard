@@ -1,0 +1,554 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  Download,
+  Lock,
+  Search,
+  AlertCircle,
+  Layers,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import type { AgingBucket, MainOfficeCode, Zcanr054Item } from '../types/debt';
+import type { FollowupNote, FollowupTarget } from '../types/followup';
+import { FOLLOWUP_STATUSES } from '../types/followup';
+import { OFFICE_MAP } from '../types/debt';
+import { formatCompactTHB, formatInt, formatTHB } from '../utils/format';
+import { exportRowsToExcel } from '../utils/exportExcel';
+import { FollowupCellButton } from './FollowupCellButton';
+
+interface Zcanr054ViewProps {
+  items: Zcanr054Item[];
+  reportDate: string;
+  initialPreset?: string;
+  selectedMainOffice: 'ALL' | MainOfficeCode;
+  onSelectMainOffice: (code: 'ALL' | MainOfficeCode) => void;
+  onBack: () => void;
+  latestNoteMap: Map<string, FollowupNote>;
+  onOpenFollowup: (target: FollowupTarget) => void;
+}
+
+const AGING_ORDER: AgingBucket[] = [
+  'ยังไม่ครบกำหนด',
+  '1-30 วัน',
+  '31-60 วัน',
+  '61-90 วัน',
+  '91-180 วัน',
+  '181-365 วัน',
+  'เกิน 1 ปี',
+];
+
+const AGING_COLORS: Record<AgingBucket, string> = {
+  'ยังไม่ครบกำหนด': '#10B981',
+  '1-30 วัน': '#0EA5E9',
+  '31-60 วัน': '#6366F1',
+  '61-90 วัน': '#8B5CF6',
+  '91-180 วัน': '#F59E0B',
+  '181-365 วัน': '#F97316',
+  'เกิน 1 ปี': '#E11D48',
+};
+
+export function Zcanr054View({
+  items,
+  reportDate,
+  initialPreset,
+  selectedMainOffice,
+  onSelectMainOffice,
+  onBack,
+  latestNoteMap,
+  onOpenFollowup,
+}: Zcanr054ViewProps) {
+  const [subOffice, setSubOffice] = useState<string>('ALL');
+  const [agingFilter, setAgingFilter] = useState<'ALL' | 'OVER1Y' | 'OVER90' | 'LOCKED'>('ALL');
+  const [controlAcct, setControlAcct] = useState<string>('ALL');
+  const [followupFilter, setFollowupFilter] = useState<'ALL' | 'TRACKED' | 'UNTRACKED' | 'PROMISED'>('ALL');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
+
+  useEffect(() => {
+    if (initialPreset === 'over1y') setAgingFilter('OVER1Y');
+    else if (initialPreset === 'locked') setAgingFilter('LOCKED');
+    setPage(1);
+  }, [initialPreset]);
+
+  useEffect(() => {
+    setSubOffice('ALL');
+    setPage(1);
+  }, [selectedMainOffice]);
+
+  const controlAccts = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of items) {
+      if (r.controlAcctCode) map.set(r.controlAcctCode, r.controlAcctName);
+    }
+    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [items]);
+
+  const officeOptions = useMemo(
+    () =>
+      Object.values(OFFICE_MAP).filter(
+        (o) => selectedMainOffice === 'ALL' || o.mainCode === selectedMainOffice
+      ),
+    [selectedMainOffice]
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items
+      .filter((r) => {
+        if (selectedMainOffice !== 'ALL' && r.mainCode !== selectedMainOffice) return false;
+        if (subOffice !== 'ALL' && r.officeCode !== subOffice) return false;
+        if (controlAcct !== 'ALL' && r.controlAcctCode !== controlAcct) return false;
+        if (agingFilter === 'OVER1Y' && r.daysOverdue <= 365) return false;
+        if (agingFilter === 'OVER90' && r.daysOverdue <= 90) return false;
+        if (agingFilter === 'LOCKED' && !r.dunningLocked) return false;
+        const note = latestNoteMap.get(`N054:${r.docNo || r.id}`);
+        if (followupFilter === 'TRACKED' && !note) return false;
+        if (followupFilter === 'UNTRACKED' && note) return false;
+        if (followupFilter === 'PROMISED' && (!note || (note.status !== 'promised' && !note.promiseDate))) return false;
+        if (q) {
+          const hay = `${r.ca} ${r.customerName} ${r.docNo} ${r.invoiceNo} ${r.description} ${r.controlAcctName} ${note?.note || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => b.amount - a.amount);
+  }, [items, selectedMainOffice, subOffice, controlAcct, agingFilter, followupFilter, search, latestNoteMap]);
+
+  const stats = useMemo(() => {
+    const totalAmt = filtered.reduce((s, r) => s + r.amount, 0);
+    const uniqueCA = new Set(filtered.map((r) => r.ca)).size;
+    const over1y = filtered.filter((r) => r.daysOverdue > 365);
+    const over1yAmt = over1y.reduce((s, r) => s + r.amount, 0);
+    const lockedCount = filtered.filter((r) => r.dunningLocked).length;
+    return { totalAmt, uniqueCA, over1yCount: over1y.length, over1yAmt, lockedCount };
+  }, [filtered]);
+
+  const agingChartData = useMemo(() => {
+    return AGING_ORDER.map((bucket) => {
+      const subset = filtered.filter((r) => r.agingBucket === bucket);
+      return {
+        bucket,
+        amount: Math.round(subset.reduce((s, r) => s + r.amount, 0) * 100) / 100,
+        count: subset.length,
+        color: AGING_COLORS[bucket],
+      };
+    });
+  }, [filtered]);
+
+  const controlChartData = useMemo(() => {
+    const map = new Map<string, { name: string; amount: number; count: number }>();
+    for (const r of filtered) {
+      const key = r.controlAcctCode;
+      const cur = map.get(key) || { name: `${r.controlAcctCode} ${r.controlAcctName}`, amount: 0, count: 0 };
+      cur.amount += r.amount;
+      cur.count += 1;
+      map.set(key, cur);
+    }
+    return Array.from(map.values()).sort((a, b) => b.amount - a.amount);
+  }, [filtered]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  const handleExport = () => {
+    exportRowsToExcel(
+      filtered.map((r) => ({
+        'กลุ่ม กฟฟ.': r.mainCode,
+        'รหัส กฟฟ.': r.officeCode,
+        'ชื่อ กฟฟ.': r.officeName,
+        'รหัสบัญชีคุม': r.controlAcctCode,
+        'ชื่อบัญชีคุม': r.controlAcctName,
+        'คลาสบัญชี': r.acctClass,
+        'บัญชีแสดงสัญญา (CA)': r.ca,
+        'ชื่อลูกหนี้': r.customerName,
+        'คำอธิบาย': r.description,
+        'เลขที่เอกสาร': r.docNo,
+        'เลขที่ใบแจ้งหนี้': r.invoiceNo,
+        'วันที่ครบกำหนด': r.dueDate,
+        'เกินกำหนด (วัน)': r.daysOverdue,
+        'ช่วงอายุหนี้': r.agingBucket,
+        'จำนวนเงิน (บาท)': r.amount,
+        'ล็อคติดตามหนี้': r.dunningLocked ? 'X' : '',
+        'เอกสารผ่อนชำระ': r.installmentDoc,
+        'สถานะติดตามล่าสุด': latestNoteMap.get(`N054:${r.docNo || r.id}`)
+          ? FOLLOWUP_STATUSES[latestNoteMap.get(`N054:${r.docNo || r.id}`)!.status]?.label
+          : '',
+        'บันทึกติดตามล่าสุด': latestNoteMap.get(`N054:${r.docNo || r.id}`)?.note || '',
+        'วันนัดชำระ': latestNoteMap.get(`N054:${r.docNo || r.id}`)?.promiseDate || '',
+        'ผู้บันทึก': latestNoteMap.get(`N054:${r.docNo || r.id}`)?.employeeName || '',
+      })),
+      'ZCANR054_Worklist',
+      `ZCANR054_Filtered_${reportDate}.xlsx`
+    );
+  };
+
+  return (
+    <div className="space-y-6 pb-16 pt-2 animate-fade-up">
+      {/* PILL FILTER BAR */}
+      <div className="glass-card rounded-3xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            กลับภาพรวม
+          </button>
+
+          <select
+            value={selectedMainOffice}
+            onChange={(e) => onSelectMainOffice(e.target.value as 'ALL' | MainOfficeCode)}
+            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-violet-500"
+          >
+            <option value="ALL">ทุก กฟฟ. (D051–D053)</option>
+            <option value="D051">D051 กฟจ.สกลนคร (6 หน่วย)</option>
+            <option value="D052">D052 กฟอ.อากาศอำนวย (1 หน่วย)</option>
+            <option value="D053">D053 กฟอ.พรรณานิคม (2 หน่วย)</option>
+          </select>
+
+          <select
+            value={subOffice}
+            onChange={(e) => {
+              setSubOffice(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-violet-500"
+          >
+            <option value="ALL">ทุกหน่วยในกลุ่ม</option>
+            {officeOptions.map((o) => (
+              <option key={o.code} value={o.code}>
+                {o.code} {o.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={controlAcct}
+            onChange={(e) => {
+              setControlAcct(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 max-w-xs focus:outline-none focus:border-violet-500"
+          >
+            <option value="ALL">ทุกบัญชีคุม ({controlAccts.length} บัญชี)</option>
+            {controlAccts.map(([code, name]) => (
+              <option key={code} value={code}>
+                {code} — {name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={followupFilter}
+            onChange={(e) => {
+              setFollowupFilter(e.target.value as 'ALL' | 'TRACKED' | 'UNTRACKED' | 'PROMISED');
+              setPage(1);
+            }}
+            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
+          >
+            <option value="ALL">ทุกสถานะบันทึกติดตาม</option>
+            <option value="TRACKED">มีบันทึกติดตามแล้ว</option>
+            <option value="UNTRACKED">ยังไม่เคยบันทึกติดตาม</option>
+            <option value="PROMISED">นัดชำระ</option>
+          </select>
+        </div>
+
+        {/* Segmented Pill Selector */}
+        <div className="flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-full">
+          {(
+            [
+              { id: 'ALL', label: 'ทั้งหมด' },
+              { id: 'OVER1Y', label: 'ค้าง >1 ปี' },
+              { id: 'OVER90', label: 'ค้าง >90 วัน' },
+              { id: 'LOCKED', label: 'ล็อคติดตามหนี้ (X)' },
+            ] as const
+          ).map((seg) => (
+            <button
+              key={seg.id}
+              type="button"
+              onClick={() => {
+                setAgingFilter(seg.id);
+                setPage(1);
+              }}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                agingFilter === seg.id
+                  ? 'bg-violet-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {seg.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* SOLID GRADIENT KPI CARDS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-violet-700 to-purple-600 shadow-md">
+          <div className="flex items-center justify-between text-violet-100 text-xs font-semibold">
+            <span>ยอดลูกหนี้ตามเงื่อนไข (ZCANR054)</span>
+            <Wallet className="w-4 h-4" />
+          </div>
+          <div className="mt-2 text-2xl font-extrabold tabular-nums">฿{formatTHB(stats.totalAmt)}</div>
+          <div className="mt-1 text-xs text-violet-100 tabular-nums">{formatInt(filtered.length)} รายการ</div>
+        </div>
+
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-rose-600 to-pink-600 shadow-md">
+          <div className="flex items-center justify-between text-rose-100 text-xs font-semibold">
+            <span>ลูกหนี้ค้างนานเกิน 1 ปี</span>
+            <AlertCircle className="w-4 h-4" />
+          </div>
+          <div className="mt-2 text-2xl font-extrabold tabular-nums">฿{formatTHB(stats.over1yAmt)}</div>
+          <div className="mt-1 text-xs text-rose-100 tabular-nums">
+            {formatInt(stats.over1yCount)} รายการ ({((stats.over1yAmt / (stats.totalAmt || 1)) * 100).toFixed(1)}%)
+          </div>
+        </div>
+
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-slate-800 to-slate-700 shadow-md">
+          <div className="flex items-center justify-between text-slate-200 text-xs font-semibold">
+            <span>รายการถูกล็อคการติดตามหนี้</span>
+            <Lock className="w-4 h-4" />
+          </div>
+          <div className="mt-2 text-2xl font-extrabold tabular-nums">{formatInt(stats.lockedCount)} รายการ</div>
+          <div className="mt-1 text-xs text-slate-300 tabular-nums">
+            คิดเป็น {((stats.lockedCount / (filtered.length || 1)) * 100).toFixed(1)}% ของรายการที่เลือก
+          </div>
+        </div>
+
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-teal-600 to-emerald-600 shadow-md">
+          <div className="flex items-center justify-between text-teal-100 text-xs font-semibold">
+            <span>จำนวนลูกหนี้ (Unique CA)</span>
+            <Users className="w-4 h-4" />
+          </div>
+          <div className="mt-2 text-2xl font-extrabold tabular-nums">{formatInt(stats.uniqueCA)} ราย</div>
+          <div className="mt-1 text-xs text-teal-100 tabular-nums">เฉลี่ย ฿{formatTHB(stats.totalAmt / (stats.uniqueCA || 1))} / ราย</div>
+        </div>
+      </div>
+
+      {/* ANALYTICS CHARTS */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-6 glass-card rounded-3xl p-5">
+          <h3 className="text-sm font-bold text-slate-900 mb-3">การกระจายยอดหนี้ตามช่วงอายุหนี้ (Aging)</h3>
+          <div className="h-56">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={agingChartData} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} />
+                <YAxis tickFormatter={(v) => formatCompactTHB(v)} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                <Tooltip formatter={(v) => `฿${formatTHB(Number(v ?? 0))}`} />
+                <Bar dataKey="amount" name="ยอดหนี้ (บาท)" radius={[8, 8, 0, 0]}>
+                  {agingChartData.map((entry) => (
+                    <Cell key={entry.bucket} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="lg:col-span-6 glass-card rounded-3xl p-5">
+          <h3 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-1.5">
+            <Layers className="w-4 h-4 text-violet-700" />
+            ยอดหนี้แยกตามรหัสบัญชีคุม (Control Accounts)
+          </h3>
+          <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+            {controlChartData.map((c) => {
+              const pct = (c.amount / (stats.totalAmt || 1)) * 100;
+              return (
+                <div key={c.name} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="font-medium text-slate-700 truncate">{c.name}</span>
+                    <span className="font-bold text-slate-900 tabular-nums shrink-0">
+                      ฿{formatTHB(c.amount)} <span className="text-slate-400 font-normal">({formatInt(c.count)})</span>
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-violet-600 to-teal-500"
+                      style={{ width: `${Math.max(2, pct)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* GROUPED-HEADER WORKLIST TABLE */}
+      <div className="glass-card rounded-3xl overflow-hidden">
+        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="ค้นหา CA, ชื่อลูกหนี้, เลขที่เอกสาร, คำอธิบาย..."
+              className="w-full rounded-full bg-slate-50 border border-slate-200 pl-9 pr-4 py-2 text-xs focus:bg-white focus:outline-none focus:border-violet-500"
+            />
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-500 tabular-nums">
+              พบ <strong>{formatInt(filtered.length)}</strong> รายการ
+            </span>
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              ส่งออก Excel
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr className="bg-[#1E293B] text-white">
+                <th rowSpan={2} className="py-3 px-3 text-left font-semibold border-r border-slate-700/80">กฟฟ.</th>
+                <th colSpan={2} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-violet-950/60">
+                  ข้อมูลลูกหนี้
+                </th>
+                <th colSpan={2} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-slate-800">
+                  บัญชีคุมและรายละเอียด
+                </th>
+                <th colSpan={4} className="py-2 px-3 text-center font-semibold bg-rose-950/50">
+                  สถานะหนี้และการติดตาม
+                </th>
+              </tr>
+              <tr className="bg-slate-800 text-slate-200 text-[11px]">
+                <th className="py-2 px-3 text-left font-medium">CA / คลาส</th>
+                <th className="py-2 px-3 text-left font-medium border-r border-slate-700/80">ชื่อลูกหนี้</th>
+                <th className="py-2 px-3 text-left font-medium">บัญชีคุม</th>
+                <th className="py-2 px-3 text-left font-medium border-r border-slate-700/80">คำอธิบาย / เอกสาร</th>
+                <th className="py-2 px-3 text-right font-medium">จำนวนเงิน (฿)</th>
+                <th className="py-2 px-3 text-center font-medium">ครบกำหนด / อายุหนี้</th>
+                <th className="py-2 px-3 text-center font-medium">ล็อค</th>
+                <th className="py-2 px-3 text-left font-medium">ผลการติดตามล่าสุด</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200/70 bg-white/80">
+              {paged.map((r) => (
+                <tr key={r.id} className="hover:bg-violet-50/50 transition-colors">
+                  <td className="py-2.5 px-3 whitespace-nowrap">
+                    <div className="font-semibold text-slate-800">{r.officeName}</div>
+                    <div className="text-[10px] text-slate-400 font-mono">{r.officeCode}</div>
+                  </td>
+                  <td className="py-2.5 px-3 whitespace-nowrap">
+                    <div className="font-mono font-semibold text-slate-700">{r.ca}</div>
+                    <div className="text-[10px] text-slate-500">{r.acctClass}</div>
+                  </td>
+                  <td className="py-2.5 px-3 font-medium text-slate-900 max-w-[200px] truncate" title={r.customerName}>
+                    {r.customerName}
+                  </td>
+                  <td className="py-2.5 px-3 max-w-[180px]">
+                    <div className="font-mono text-[10px] text-violet-700 font-semibold">{r.controlAcctCode}</div>
+                    <div className="text-[11px] text-slate-600 truncate" title={r.controlAcctName}>
+                      {r.controlAcctName}
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-3 max-w-[180px]">
+                    <div className="text-slate-800 truncate" title={r.description}>{r.description || '-'}</div>
+                    <div className="text-[10px] text-slate-400 font-mono">Doc: {r.docNo}</div>
+                  </td>
+                  <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">
+                    {formatTHB(r.amount)}
+                  </td>
+                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                    <div className="text-[11px] text-slate-600 tabular-nums">{r.dueDate || '-'}</div>
+                    <span
+                      className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                        r.daysOverdue > 365
+                          ? 'bg-rose-100 text-rose-700'
+                          : r.daysOverdue > 90
+                            ? 'bg-amber-100 text-amber-800'
+                            : r.daysOverdue > 0
+                              ? 'bg-blue-100 text-blue-700'
+                              : 'bg-emerald-100 text-emerald-700'
+                      }`}
+                    >
+                      {r.daysOverdue > 0 ? `เกิน ${formatInt(r.daysOverdue)} วัน` : 'ยังไม่ครบกำหนด'}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                    {r.dunningLocked ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-white text-[10px] font-semibold">
+                        <Lock className="w-2.5 h-2.5" /> ล็อค (X)
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                        ปกติ
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3">
+                    <FollowupCellButton
+                      latestNote={latestNoteMap.get(`N054:${r.docNo || r.id}`)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenFollowup({
+                          recordKey: `N054:${r.docNo || r.id}`,
+                          reportType: 'ZCANR054',
+                          category: 'other',
+                          ca: r.ca,
+                          customerName: r.customerName,
+                          officeCode: r.officeCode,
+                          officeName: r.officeName,
+                          amount: r.amount,
+                          subLabel: r.controlAcctName,
+                        });
+                      }}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+          <span className="tabular-nums">
+            หน้า {page} จาก {totalPages} (แสดง {paged.length} จาก {formatInt(filtered.length)} รายการ)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 rounded-full border border-slate-200 bg-white disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+            >
+              ก่อนหน้า
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="px-3 py-1.5 rounded-full border border-slate-200 bg-white disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+            >
+              ถัดไป
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
