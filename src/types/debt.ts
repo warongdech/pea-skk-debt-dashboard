@@ -185,12 +185,16 @@ export interface SnapshotHistoryPoint {
   // Electricity Debt (Page 1)
   elecOverdueAmt: number;
   elecOverdueCA: number;
+  elecExistingAmt?: number;
+  elecNewAmt?: number;
   elecGovLargeAmt: number;
   elecDepositAmt: number;
   elecInstallmentAmt: number;
   // Other Debt (Page 2)
   otherDebtAmt: number;
   otherDebtCount: number;
+  otherExistingAmt?: number;
+  otherNewAmt?: number;
   otherOver1YAmt: number;
   otherInstallmentAmt: number;
 }

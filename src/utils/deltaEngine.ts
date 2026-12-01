@@ -41,9 +41,27 @@ export interface WaterfallSummary {
   items: DiffItem[];
 }
 
-export function buildHistoryPoint(snapshot: DebtSnapshot): SnapshotHistoryPoint {
+export function buildHistoryPoint(
+  snapshot: DebtSnapshot,
+  previousSnapshot?: DebtSnapshot | null
+): SnapshotHistoryPoint {
   const elecOverdueAmt =
     Math.round(snapshot.zcanr030Overdue.reduce((s, r) => s + r.overdueAmount, 0) * 100) / 100;
+
+  let elecExistingAmt = elecOverdueAmt;
+  let elecNewAmt = 0;
+  if (previousSnapshot && previousSnapshot.zcanr030Overdue.length > 0 && previousSnapshot.reportDate !== snapshot.reportDate) {
+    const prevCaSet = new Set(previousSnapshot.zcanr030Overdue.map((r) => r.ca));
+    let ex = 0;
+    let nw = 0;
+    for (const r of snapshot.zcanr030Overdue) {
+      if (prevCaSet.has(r.ca)) ex += r.overdueAmount;
+      else nw += r.overdueAmount;
+    }
+    elecExistingAmt = Math.round(ex * 100) / 100;
+    elecNewAmt = Math.round(nw * 100) / 100;
+  }
+
   const elecGovLargeAmt =
     Math.round(
       snapshot.zcanr030Overdue
@@ -60,6 +78,21 @@ export function buildHistoryPoint(snapshot: DebtSnapshot): SnapshotHistoryPoint 
     ) / 100;
   const otherDebtAmt =
     Math.round(snapshot.zcanr054.reduce((s, r) => s + r.amount, 0) * 100) / 100;
+
+  let otherExistingAmt = otherDebtAmt;
+  let otherNewAmt = 0;
+  if (previousSnapshot && previousSnapshot.zcanr054.length > 0 && previousSnapshot.reportDate !== snapshot.reportDate) {
+    const prevDocSet = new Set(previousSnapshot.zcanr054.map((r) => r.docNo || r.id));
+    let ex = 0;
+    let nw = 0;
+    for (const r of snapshot.zcanr054) {
+      if (prevDocSet.has(r.docNo || r.id)) ex += r.amount;
+      else nw += r.amount;
+    }
+    otherExistingAmt = Math.round(ex * 100) / 100;
+    otherNewAmt = Math.round(nw * 100) / 100;
+  }
+
   const otherOver1YAmt =
     Math.round(
       snapshot.zcanr054.filter((r) => r.daysOverdue > 365).reduce((s, r) => s + r.amount, 0) * 100
@@ -76,11 +109,15 @@ export function buildHistoryPoint(snapshot: DebtSnapshot): SnapshotHistoryPoint 
     roundLabel: snapshot.reportDateThai.replace('25', ''),
     elecOverdueAmt,
     elecOverdueCA: snapshot.zcanr030Overdue.length,
+    elecExistingAmt,
+    elecNewAmt,
     elecGovLargeAmt,
     elecDepositAmt,
     elecInstallmentAmt,
     otherDebtAmt,
     otherDebtCount: snapshot.zcanr054.length,
+    otherExistingAmt,
+    otherNewAmt,
     otherOver1YAmt,
     otherInstallmentAmt,
   };

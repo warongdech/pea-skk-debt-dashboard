@@ -502,7 +502,7 @@ export function ElectricityDashboard({
               <span className="card-muted text-[11px] font-bold text-violet-800">เอกชนรายย่อย</span>
             </div>
             <h3 className="card-title mt-4 text-sm font-bold text-slate-900">
-              ลูกหนี้ค่าไฟฟ้าค้างชำระ เอกชนรายย่อย
+              เอกชนรายย่อย
             </h3>
             <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
               <AnimatedNumber value={metrics.privSmallAmt} format="compact" prefix="฿" />
@@ -532,7 +532,7 @@ export function ElectricityDashboard({
               <span className="card-muted text-[11px] font-bold text-indigo-800">เอกชนรายใหญ่</span>
             </div>
             <h3 className="card-title mt-4 text-sm font-bold text-slate-900">
-              ลูกหนี้ค่าไฟฟ้า เอกชนรายใหญ่
+              เอกชนรายใหญ่
             </h3>
             <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
               <AnimatedNumber value={metrics.privLargeAmt} format="compact" prefix="฿" />
@@ -562,7 +562,7 @@ export function ElectricityDashboard({
               <span className="card-muted text-[11px] font-bold text-slate-700">ราชการ</span>
             </div>
             <h3 className="card-title mt-4 text-sm font-bold text-slate-900">
-              ลูกหนี้หน่วยงานราชการ
+              ราชการ
             </h3>
             <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
               <AnimatedNumber value={metrics.govAmt} format="compact" prefix="฿" />
@@ -592,7 +592,7 @@ export function ElectricityDashboard({
               <span className="card-muted text-[11px] font-bold text-purple-800">รัฐวิสาหกิจ</span>
             </div>
             <h3 className="card-title mt-4 text-sm font-bold text-slate-900">
-              ลูกหนี้รัฐวิสาหกิจ
+              รัฐวิสาหกิจ
             </h3>
             <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
               <AnimatedNumber value={metrics.stateEntAmt} format="compact" prefix="฿" />
@@ -720,10 +720,9 @@ export function ElectricityDashboard({
         </div>
       </section>
 
-      {/* ROUND HISTORY TREND CARD (Single-Round + HISTORY Trend Mode) */}
+      {/* ROUND HISTORY TREND CARD */}
       <RoundHistoryTrendCard
-        title="แนวโน้มลูกหนี้ค่าไฟฟ้าค้างชำระรายรอบ (จากประวัติการอัปเดต)"
-        subtitle="บันทึกยอดสรุปอัตโนมัติทุกครั้งที่อัปโหลดข้อมูลรอบใหม่ — โหลดเร็วขึ้น ~4 เท่าโดยไม่ต้องเก็บข้อมูลซ้ำ 2 รอบ"
+        title="แนวโน้มลูกหนี้ค่าไฟฟ้าค้างชำระรายรอบ (ลูกหนี้เดิม vs ลูกหนี้ใหม่)"
         accentColor="violet"
         history={store.history}
         amountKey="elecOverdueAmt"

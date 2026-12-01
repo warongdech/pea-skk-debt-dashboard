@@ -490,10 +490,9 @@ export function OtherDebtDashboard({
         </div>
       </section>
 
-      {/* ROUND HISTORY TREND CARD (Single-Round + HISTORY Trend Mode) */}
+      {/* ROUND HISTORY TREND CARD */}
       <RoundHistoryTrendCard
-        title="แนวโน้มลูกหนี้อื่นรายรอบ (จากประวัติการอัปเดต)"
-        subtitle="บันทึกยอดสรุปอัตโนมัติทุกครั้งที่อัปโหลดข้อมูลรอบใหม่ เพื่อติดตามแนวโน้มลูกหนี้อื่นต่อเนื่อง"
+        title="แนวโน้มลูกหนี้อื่นรายรอบ (ลูกหนี้เดิม vs ลูกหนี้ใหม่)"
         accentColor="indigo"
         history={store.history}
         amountKey="otherDebtAmt"

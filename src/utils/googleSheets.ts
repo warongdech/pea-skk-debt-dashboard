@@ -294,19 +294,29 @@ function mapI019(rows: Record<string, unknown>[]): Zcair019Record[] {
 function mapHistory(rows: Record<string, unknown>[]): SnapshotHistoryPoint[] {
   return rows
     .filter((r) => s(r.roundDate))
-    .map((r) => ({
-      roundDate: s(r.roundDate),
-      roundLabel: s(r.roundLabel) || s(r.roundDate),
-      elecOverdueAmt: toNum(r.elecOverdueAmt),
-      elecOverdueCA: toNum(r.elecOverdueCA),
-      elecGovLargeAmt: toNum(r.elecGovLargeAmt),
-      elecDepositAmt: toNum(r.elecDepositAmt),
-      elecInstallmentAmt: toNum(r.elecInstallmentAmt),
-      otherDebtAmt: toNum(r.otherDebtAmt),
-      otherDebtCount: toNum(r.otherDebtCount),
-      otherOver1YAmt: toNum(r.otherOver1YAmt),
-      otherInstallmentAmt: toNum(r.otherInstallmentAmt),
-    }));
+    .map((r) => {
+      const elecOverdueAmt = toNum(r.elecOverdueAmt);
+      const otherDebtAmt = toNum(r.otherDebtAmt);
+      const hasElecSplit = r.elecExistingAmt !== undefined && r.elecExistingAmt !== '';
+      const hasOtherSplit = r.otherExistingAmt !== undefined && r.otherExistingAmt !== '';
+      return {
+        roundDate: s(r.roundDate),
+        roundLabel: s(r.roundLabel) || s(r.roundDate),
+        elecOverdueAmt,
+        elecOverdueCA: toNum(r.elecOverdueCA),
+        elecExistingAmt: hasElecSplit ? toNum(r.elecExistingAmt) : elecOverdueAmt,
+        elecNewAmt: hasElecSplit ? toNum(r.elecNewAmt) : 0,
+        elecGovLargeAmt: toNum(r.elecGovLargeAmt),
+        elecDepositAmt: toNum(r.elecDepositAmt),
+        elecInstallmentAmt: toNum(r.elecInstallmentAmt),
+        otherDebtAmt,
+        otherDebtCount: toNum(r.otherDebtCount),
+        otherExistingAmt: hasOtherSplit ? toNum(r.otherExistingAmt) : otherDebtAmt,
+        otherNewAmt: hasOtherSplit ? toNum(r.otherNewAmt) : 0,
+        otherOver1YAmt: toNum(r.otherOver1YAmt),
+        otherInstallmentAmt: toNum(r.otherInstallmentAmt),
+      };
+    });
 }
 
 export async function fetchStoreFromGoogleSheet(config: GoogleSheetConfig): Promise<DebtStore> {

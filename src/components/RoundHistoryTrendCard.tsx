@@ -1,8 +1,9 @@
 import { ArrowDownRight, ArrowUpRight, TrendingUp } from 'lucide-react';
 import {
-  Area,
-  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -13,7 +14,7 @@ import { formatCompactTHB, formatInt, formatTHB } from '../utils/format';
 
 interface RoundHistoryTrendCardProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   accentColor: 'violet' | 'indigo';
   history: SnapshotHistoryPoint[];
   amountKey: 'elecOverdueAmt' | 'otherDebtAmt';
@@ -34,7 +35,26 @@ export function RoundHistoryTrendCard({
   const prev = history.length >= 2 ? history[history.length - 2] : null;
   const deltaAmt = latest && prev ? latest[amountKey] - prev[amountKey] : null;
   const deltaCnt = latest && prev ? latest[countKey] - prev[countKey] : null;
-  const stroke = accentColor === 'violet' ? '#5B21B6' : '#312E81';
+  const existingColor = accentColor === 'violet' ? '#5B21B6' : '#312E81';
+  const newColor = '#F59E0B';
+
+  const chartData = history.map((h) => {
+    const total = h[amountKey];
+    const existingAmt =
+      amountKey === 'elecOverdueAmt'
+        ? (h.elecExistingAmt ?? total)
+        : (h.otherExistingAmt ?? total);
+    const newAmt =
+      amountKey === 'elecOverdueAmt'
+        ? (h.elecNewAmt ?? 0)
+        : (h.otherNewAmt ?? 0);
+    return {
+      roundLabel: h.roundLabel,
+      existingAmt,
+      newAmt,
+      total,
+    };
+  });
 
   return (
     <section className="glass-card rounded-3xl p-6 space-y-4">
@@ -44,7 +64,7 @@ export function RoundHistoryTrendCard({
             <TrendingUp className="w-5 h-5 text-violet-800" />
             {title}
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+          {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
         </div>
 
         {deltaAmt !== null && deltaCnt !== null ? (
@@ -68,20 +88,14 @@ export function RoundHistoryTrendCard({
           </div>
         ) : (
           <span className="rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-[11px] font-semibold text-slate-600">
-            บันทึกแล้ว {history.length} รอบ (กราฟจะเทียบแนวโน้มอัตโนมัติในรอบถัดไป)
+            บันทึกแล้ว {history.length} รอบ
           </span>
         )}
       </div>
 
-      <div className="h-56 w-full">
+      <div className="h-60 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={history} margin={{ top: 8, right: 16, left: 4, bottom: 4 }}>
-            <defs>
-              <linearGradient id={`hist-${accentColor}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={stroke} stopOpacity={0.28} />
-                <stop offset="95%" stopColor={stroke} stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
+          <BarChart data={chartData} margin={{ top: 8, right: 16, left: 4, bottom: 4 }} maxBarSize={52}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
             <XAxis dataKey="roundLabel" tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} />
             <YAxis
@@ -91,15 +105,22 @@ export function RoundHistoryTrendCard({
               tickLine={false}
             />
             <Tooltip formatter={(v) => `฿${formatTHB(Number(v ?? 0))}`} />
-            <Area
-              type="monotone"
-              dataKey={amountKey}
-              name="ยอดหนี้คงค้าง (บาท)"
-              stroke={stroke}
-              strokeWidth={2.5}
-              fill={`url(#hist-${accentColor})`}
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Bar
+              dataKey="existingAmt"
+              name="ลูกหนี้เดิม (คงค้างจากรอบก่อน)"
+              stackId="debt"
+              fill={existingColor}
+              radius={[0, 0, 4, 4]}
             />
-          </AreaChart>
+            <Bar
+              dataKey="newAmt"
+              name="ลูกหนี้ใหม่ (เข้าใหม่รอบนี้)"
+              stackId="debt"
+              fill={newColor}
+              radius={[6, 6, 0, 0]}
+            />
+          </BarChart>
         </ResponsiveContainer>
       </div>
     </section>

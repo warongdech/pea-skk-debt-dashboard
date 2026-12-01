@@ -509,7 +509,7 @@ export async function parseUploadedSapRound(
     zcajr001Plans: nextJ001,
   };
 
-  const nextHistoryPoint = buildHistoryPoint(nextSnapshot);
+  const nextHistoryPoint = buildHistoryPoint(nextSnapshot, existingStore.current);
   const nextHistory = [
     ...existingStore.history.filter((h) => h.roundDate !== nextHistoryPoint.roundDate),
     nextHistoryPoint,
