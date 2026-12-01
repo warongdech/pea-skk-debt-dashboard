@@ -13,6 +13,7 @@ import { OtherDebtDashboard } from './components/OtherDebtDashboard';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import { SapUploadModal } from './components/SapUploadModal';
 import { EmployeeLoginModal } from './components/EmployeeLoginModal';
+import { LoginPage } from './components/LoginPage';
 import { FollowupTimelineModal } from './components/FollowupTimelineModal';
 import { buildSimulatedPreviousStore } from './utils/deltaEngine';
 import { clearEmployeeSession, loadEmployeeSession } from './utils/authService';
@@ -147,6 +148,10 @@ export default function App() {
       // Local copy is already safely persisted
     });
   };
+
+  if (!employee) {
+    return <LoginPage onLoggedIn={setEmployee} />;
+  }
 
   if (loading || !effectiveStore || !store) {
     return (
