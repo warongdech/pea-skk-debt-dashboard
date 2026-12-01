@@ -428,6 +428,7 @@ export async function parseUploadedSapRound(
 
   const summary: string[] = [];
   const today = new Date();
+  let detectedReportDate: Date | null = null;
   const totalFiles = files.length;
 
   for (let idx = 0; idx < totalFiles; idx++) {
@@ -448,16 +449,19 @@ export async function parseUploadedSapRound(
 
     if (type === 'ZCANR030') {
       const sapDate = extractSapReportDate(rows) || today;
+      detectedReportDate = sapDate;
       const parsed = parseZcanr030Rows(rows, sapDate);
       nextR030Sum = parsed.summary;
       nextR030Overdue = parsed.overdue;
       summary.push(`ZCANR030 (${file.name}): ค้างชำระ ${parsed.overdue.length.toLocaleString('th-TH')} ราย`);
     } else if (type === 'ZCANR054') {
-      const sapDate = extractSapReportDate(rows) || today;
+      const sapDate: Date = extractSapReportDate(rows) || detectedReportDate || today;
+      if (!detectedReportDate) detectedReportDate = sapDate;
       nextN054 = parseZcanr054Rows(rows, sapDate);
       summary.push(`ZCANR054 (${file.name}): ${nextN054.length.toLocaleString('th-TH')} รายการ`);
     } else if (type === 'ZCAJR001') {
-      const sapDate = extractSapReportDate(rows) || today;
+      const sapDate: Date = extractSapReportDate(rows) || detectedReportDate || today;
+      if (!detectedReportDate) detectedReportDate = sapDate;
       nextJ001 = parseZcajr001Rows(rows, sapDate);
       summary.push(`ZCAJR001 (${file.name}): ${nextJ001.length.toLocaleString('th-TH')} แผนผ่อน`);
     } else if (type === 'ZCAIR019') {
@@ -474,9 +478,14 @@ export async function parseUploadedSapRound(
     await new Promise((r) => setTimeout(r, 25));
   }
 
+  const effectiveDate = detectedReportDate || today;
+  const dd = String(effectiveDate.getDate()).padStart(2, '0');
+  const mm = String(effectiveDate.getMonth() + 1).padStart(2, '0');
+  const yyyy = effectiveDate.getFullYear();
+
   const nextSnapshot: DebtSnapshot = {
-    reportDate: today.toLocaleDateString('en-GB').replace(/\//g, '.'),
-    reportDateThai: today.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }),
+    reportDate: `${dd}.${mm}.${yyyy}`,
+    reportDateThai: effectiveDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }),
     generatedAt: today.toISOString(),
     zcanr030Summary: nextR030Sum,
     zcanr030Overdue: nextR030Overdue,
