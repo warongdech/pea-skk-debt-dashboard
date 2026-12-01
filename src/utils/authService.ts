@@ -1,9 +1,73 @@
 import type { EmployeeSession } from '../types/followup';
 
 const SESSION_KEY = 'pea_skk_employee_session_v2';
+const ROLES_KEY = 'pea_skk_rbac_roles_v1';
 
-/** Allowed admin employee IDs for Google Sheets & System Settings */
-export const ADMIN_EMPLOYEE_IDS = new Set(['495199']);
+export type UserRole = 'super_admin' | 'admin' | 'staff';
+
+export interface RoleAssignment {
+  employeeId: string;
+  role: UserRole;
+  note?: string;
+  updatedAt: string;
+}
+
+/** Built-in immutable Super Admin */
+export const ROOT_SUPER_ADMIN_ID = '495199';
+
+export function loadRoleAssignments(): RoleAssignment[] {
+  try {
+    const raw = localStorage.getItem(ROLES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as RoleAssignment[];
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return [
+    {
+      employeeId: ROOT_SUPER_ADMIN_ID,
+      role: 'super_admin',
+      note: 'ผู้ดูแลระบบหลัก (Root Super Admin)',
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+}
+
+export function saveRoleAssignments(list: RoleAssignment[]) {
+  // Ensure root super admin always stays super_admin
+  const hasRoot = list.some((r) => r.employeeId === ROOT_SUPER_ADMIN_ID);
+  const normalized = hasRoot
+    ? list.map((r) =>
+        r.employeeId === ROOT_SUPER_ADMIN_ID ? { ...r, role: 'super_admin' as UserRole } : r
+      )
+    : [
+        {
+          employeeId: ROOT_SUPER_ADMIN_ID,
+          role: 'super_admin' as UserRole,
+          note: 'ผู้ดูแลระบบหลัก (Root Super Admin)',
+          updatedAt: new Date().toISOString(),
+        },
+        ...list,
+      ];
+  localStorage.setItem(ROLES_KEY, JSON.stringify(normalized));
+}
+
+export function getUserRole(session: EmployeeSession | null): UserRole {
+  if (!session) return 'staff';
+  const empId = session.employeeId.trim();
+  if (empId === ROOT_SUPER_ADMIN_ID) return 'super_admin';
+  const roles = loadRoleAssignments();
+  const found = roles.find((r) => r.employeeId.trim() === empId);
+  return found ? found.role : 'staff';
+}
+
+export function getRoleLabel(role: UserRole): string {
+  if (role === 'super_admin') return 'Super Admin';
+  if (role === 'admin') return 'Admin';
+  return 'พนักงาน (Staff)';
+}
 
 /**
  * Role/permission check: passing SSO authentication does NOT automatically grant
@@ -11,11 +75,14 @@ export const ADMIN_EMPLOYEE_IDS = new Set(['495199']);
  */
 export function hasPermission(
   session: EmployeeSession | null,
-  permission: 'write_followup' | 'admin_sync'
+  permission: 'write_followup' | 'admin_sync' | 'manage_roles' | 'view_db_links'
 ): boolean {
   if (!session) return false;
+  const role = getUserRole(session);
   if (permission === 'write_followup') return true;
-  if (permission === 'admin_sync') return ADMIN_EMPLOYEE_IDS.has(session.employeeId.trim());
+  if (permission === 'manage_roles') return role === 'super_admin' || role === 'admin';
+  if (permission === 'admin_sync') return role === 'super_admin' || role === 'admin';
+  if (permission === 'view_db_links') return role === 'super_admin';
   return false;
 }
 
@@ -31,7 +98,6 @@ export function loadEmployeeSession(): EmployeeSession | null {
 
 export function clearEmployeeSession() {
   localStorage.removeItem(SESSION_KEY);
-  // Clear HttpOnly cookie on backend as well
   fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
 }
 
@@ -41,8 +107,6 @@ export async function loginEmployee(username: string, password: string): Promise
     throw new Error('กรุณากรอกรหัสพนักงานและรหัสผ่าน');
   }
 
-  // Always call our backend Netlify Function (/api/auth/verify).
-  // Client ID & API Key live strictly in Netlify server environment variables, never in browser JS.
   const res = await fetch('/api/auth/verify', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -64,7 +128,7 @@ export async function loginEmployee(username: string, password: string): Promise
     employeeId: data.employeeId || empUser,
     fullName: data.fullname || empUser,
     position: 'พนักงาน กฟภ.',
-    department: 'กฟจ.สกลนคร (D051–D053)',
+    department: 'แผนกบริหารรายได้ค่าไฟฟ้า',
     officeCode: 'D05101',
     authMode: 'sso_api',
   };

@@ -227,12 +227,6 @@ export function OtherDebtDashboard({
                 กฟจ.สกลนคร (D051 • D052 • D053)
               </span>
             </h1>
-
-            <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-              แยกติดตามเฉพาะ <strong className="text-slate-800">ZCANR054</strong> (7 รหัสบัญชีคุม: ลูกหนี้การค้าอื่น,
-              ละเมิดสิทธิ, ขายอุปกรณ์/ให้เช่า, ค่าติดตั้ง, ภาระผูกพันก่อสร้าง) และแผนผ่อนชำระหมวดลูกหนี้อื่นจาก{' '}
-              <strong className="text-slate-800">ZCAJR001</strong> (ละเมิดสิทธิ / รถชนเสา / ชดเชยค่าเสียหาย)
-            </p>
           </div>
 
           <div className="space-y-3">
@@ -259,33 +253,6 @@ export function OtherDebtDashboard({
                   {opt.label}
                 </button>
               ))}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => jump('zcanr054', 'over1y')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-800 hover:bg-indigo-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all cursor-pointer"
-              >
-                <AlertTriangle className="w-3.5 h-3.5" />
-                ลูกหนี้อื่นค้างเกิน 1 ปี ({formatInt(metrics.over1yCount)} รายการ)
-              </button>
-              <button
-                type="button"
-                onClick={() => jump('zcanr054', 'locked')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-800 transition-all cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                รายการล็อค X ({formatInt(metrics.lockedCount)})
-              </button>
-              <button
-                type="button"
-                onClick={() => jump('zcajr001')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-indigo-300 hover:bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-900 shadow-2xs transition-all cursor-pointer"
-              >
-                <CalendarClock className="w-3.5 h-3.5" />
-                ผ่อนชำระละเมิดสิทธิ/ชนเสา ({formatInt(metrics.j01PlanCount)} แผน)
-              </button>
             </div>
           </div>
         </div>

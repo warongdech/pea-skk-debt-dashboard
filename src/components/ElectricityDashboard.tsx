@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
@@ -301,12 +300,6 @@ export function ElectricityDashboard({
                 กฟจ.สกลนคร (D051 • D052 • D053)
               </span>
             </h1>
-
-            <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-              บูรณาการ <strong className="text-slate-800">ZCANR030</strong> (ลูกหนี้ค่าไฟฟ้าค้างชำระ),{' '}
-              <strong className="text-slate-800">ZCAIR019</strong> (เงินประกันโอนหักหนี้ — เกณฑ์ปลดสาย ≥30 วัน) และ{' '}
-              <strong className="text-slate-800">ZCAJR001</strong> (ผ่อนชำระค่าไฟฟ้าพ่วงรายการหนี้)
-            </p>
           </div>
 
           <div className="space-y-3">
@@ -333,33 +326,6 @@ export function ElectricityDashboard({
                   {opt.label}
                 </button>
               ))}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => jump('zcanr030', 'gov_state')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-violet-800 hover:bg-violet-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all cursor-pointer"
-              >
-                <Building2 className="w-3.5 h-3.5" />
-                ราชการและรัฐวิสาหกิจ ({formatInt(metrics.govAndStateCount)} ราย)
-              </button>
-              <button
-                type="button"
-                onClick={() => jump('zcanr030', 'over1y')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 hover:bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all cursor-pointer"
-              >
-                <AlertTriangle className="w-3.5 h-3.5" />
-                ค้างเกิน 1 ปี ({formatInt(metrics.over1yCount)} ราย)
-              </button>
-              <button
-                type="button"
-                onClick={() => jump('zcair019', 'eligible30')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-violet-300 hover:bg-violet-50 px-4 py-2 text-xs font-semibold text-violet-900 shadow-2xs transition-all cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                ครบ 30 วันพร้อมโอนหัก ({formatInt(metrics.i19Eligible30Count)} ราย)
-              </button>
             </div>
           </div>
         </div>
@@ -420,11 +386,11 @@ export function ElectricityDashboard({
                   </linearGradient>
                 </defs>
               </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center" title="สัดส่วนยอดค้างเกินกำหนด ÷ ยอดบิลทั้งหมดใน ZCANR030">
                 <span className="text-sm font-extrabold text-slate-900">
                   <AnimatedNumber value={metrics.overdueRatio} format="pct" decimals={1} suffix="%" />
                 </span>
-                <span className="text-[10px] text-slate-500 font-semibold">ค้างชำระ</span>
+                <span className="text-[9px] text-slate-500 font-semibold">ของบิลรวม</span>
               </div>
             </div>
           </div>

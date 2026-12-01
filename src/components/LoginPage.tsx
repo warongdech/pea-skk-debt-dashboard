@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyRound, Lock, ShieldCheck, UserCheck, Zap } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Lock, ShieldCheck, UserCheck, Zap } from 'lucide-react';
 import type { EmployeeSession } from '../types/followup';
 import { loginEmployee } from '../utils/authService';
 
@@ -10,6 +10,7 @@ interface LoginPageProps {
 export function LoginPage({ onLoggedIn }: LoginPageProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -73,14 +74,25 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
             <label className="block font-semibold text-slate-700">
               รหัสผ่าน (Password)
             </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="กรอกรหัสผ่าน"
-              autoComplete="current-password"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="กรอกรหัสผ่าน"
+                autoComplete="current-password"
+                className="w-full rounded-xl border border-slate-200 bg-white pl-4 pr-11 py-3 text-sm focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                title={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-violet-700 hover:bg-violet-50 transition-colors cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           {error && (

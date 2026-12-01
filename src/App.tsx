@@ -13,10 +13,16 @@ import { OtherDebtDashboard } from './components/OtherDebtDashboard';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import { SapUploadModal } from './components/SapUploadModal';
 import { EmployeeLoginModal } from './components/EmployeeLoginModal';
+import { SystemSettingsModal } from './components/SystemSettingsModal';
 import { LoginPage } from './components/LoginPage';
 import { FollowupTimelineModal } from './components/FollowupTimelineModal';
 import { buildSimulatedPreviousStore } from './utils/deltaEngine';
-import { clearEmployeeSession, hasPermission, loadEmployeeSession } from './utils/authService';
+import {
+  clearEmployeeSession,
+  getUserRole,
+  hasPermission,
+  loadEmployeeSession,
+} from './utils/authService';
 import {
   fetchFollowupNotesFromSheet,
   getLatestNoteMap,
@@ -41,7 +47,10 @@ export default function App() {
   const [sheetConfig, setSheetConfig] = useState<GoogleSheetConfig>(() => loadSheetConfig());
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [homeKey, setHomeKey] = useState(0);
+  const [, setRoleTick] = useState(0);
   const [dataSourceLabel, setDataSourceLabel] = useState('ข้อมูลชุดตั้งต้น SAP 6 ไฟล์ (D051–D053)');
   const [isSheetConnected, setIsSheetConnected] = useState(false);
 
@@ -51,6 +60,13 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string>('');
 
   const isAdmin = hasPermission(employee, 'admin_sync');
+  const currentUserRole = getUserRole(employee);
+
+  const handleGoHome = () => {
+    setActivePage('electricity');
+    setHomeKey((k) => k + 1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -178,8 +194,10 @@ export default function App() {
           setActivePage(p);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        onGoHome={handleGoHome}
         onOpenSheetModal={() => isAdmin && setSheetModalOpen(true)}
         onOpenUploadModal={() => isAdmin && setUploadModalOpen(true)}
+        onOpenSettingsModal={() => isAdmin && setSettingsModalOpen(true)}
         onOpenLoginModal={() => setLoginModalOpen(true)}
         onLogout={() => {
           clearEmployeeSession();
@@ -201,6 +219,7 @@ export default function App() {
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-4">
         {activePage === 'electricity' ? (
           <ElectricityDashboard
+            key={`elec-${homeKey}`}
             store={effectiveStore}
             isDemoMode={demoMode && !store.previous}
             onToggleDemo={() => setDemoMode((v) => !v)}
@@ -212,6 +231,7 @@ export default function App() {
           />
         ) : (
           <OtherDebtDashboard
+            key={`other-${homeKey}`}
             store={effectiveStore}
             isDemoMode={demoMode && !store.previous}
             onToggleDemo={() => setDemoMode((v) => !v)}
@@ -227,7 +247,7 @@ export default function App() {
       <footer className="border-t border-slate-200/70 bg-white/60 backdrop-blur-sm py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div>
-            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า (D051, D052, D053) • <span className="font-mono">v1.1.0</span>
+            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.2.0</span>
           </div>
           <div className="flex items-center gap-3">
             <span>แหล่งข้อมูล: {dataSourceLabel}</span>
@@ -271,6 +291,18 @@ export default function App() {
               setDemoMode(false);
               setDataSourceLabel(label);
               showToast('อัปเดตรอบข้อมูลไฟล์ SAP สำเร็จเรียบร้อยแล้ว');
+            }}
+          />
+
+          <SystemSettingsModal
+            open={settingsModalOpen}
+            onClose={() => setSettingsModalOpen(false)}
+            currentUserRole={currentUserRole}
+            sheetConfig={sheetConfig}
+            onOpenSheetConfig={() => setSheetModalOpen(true)}
+            onRolesChanged={() => {
+              setRoleTick((t) => t + 1);
+              showToast('บันทึกการกำหนดสิทธิ์พนักงานเรียบร้อยแล้ว');
             }}
           />
         </>

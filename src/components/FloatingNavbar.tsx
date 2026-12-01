@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Cloud, FileSpreadsheet, LogIn, LogOut, Menu, Upload, UserCheck, X, Zap } from 'lucide-react';
+import {
+  Cloud,
+  FileSpreadsheet,
+  Home,
+  LogIn,
+  LogOut,
+  Menu,
+  Settings,
+  Upload,
+  UserCheck,
+  X,
+  Zap,
+} from 'lucide-react';
 import type { EmployeeSession } from '../types/followup';
 
 export type MainPage = 'electricity' | 'other';
@@ -7,8 +19,10 @@ export type MainPage = 'electricity' | 'other';
 interface FloatingNavbarProps {
   activePage: MainPage;
   onPageChange: (page: MainPage) => void;
+  onGoHome: () => void;
   onOpenSheetModal: () => void;
   onOpenUploadModal: () => void;
+  onOpenSettingsModal: () => void;
   onOpenLoginModal: () => void;
   onLogout: () => void;
   employee: EmployeeSession | null;
@@ -20,8 +34,10 @@ interface FloatingNavbarProps {
 export function FloatingNavbar({
   activePage,
   onPageChange,
+  onGoHome,
   onOpenSheetModal,
   onOpenUploadModal,
+  onOpenSettingsModal,
   onOpenLoginModal,
   onLogout,
   employee,
@@ -53,7 +69,7 @@ export function FloatingNavbar({
           {/* Brand */}
           <button
             type="button"
-            onClick={() => onPageChange('electricity')}
+            onClick={onGoHome}
             className="flex items-center gap-2.5 text-left group cursor-pointer"
           >
             <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-700 via-purple-600 to-teal-500 flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
@@ -65,7 +81,7 @@ export function FloatingNavbar({
                   PEA สกลนคร <span className="text-violet-800">Debt Hub</span>
                 </div>
                 <div className="text-[11px] text-slate-500 font-medium">
-                  แผนกบริหารรายได้ค่าไฟฟ้า • D051–D053
+                  แผนกบริหารรายได้ค่าไฟฟ้า
                 </div>
               </div>
             )}
@@ -105,7 +121,17 @@ export function FloatingNavbar({
           </div>
 
           {/* Right Actions */}
-          <div className="hidden sm:flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onGoHome}
+              title="กลับหน้าแรก"
+              className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:border-violet-300 hover:text-violet-800 transition-colors cursor-pointer"
+            >
+              <Home className="w-3.5 h-3.5" />
+              {!compact && <span>หน้าแรก</span>}
+            </button>
+
             {isAdmin && (
               <>
                 <button
@@ -119,16 +145,26 @@ export function FloatingNavbar({
                   }`}
                 >
                   <Cloud className="w-3.5 h-3.5" />
-                  <span>{compact ? 'Sheet' : isSheetConnected ? 'Google Sheet ออนไลน์' : 'ต่อ Google Sheet'}</span>
+                  <span>{compact ? 'Sheet' : isSheetConnected ? 'Sheet ออนไลน์' : 'Google Sheet'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onOpenUploadModal}
-                  className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-slate-900 text-white hover:bg-violet-800 transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white hover:bg-violet-800 transition-colors cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  <span>{compact ? 'อัปเดต' : 'อัปเดตรอบข้อมูลใหม่'}</span>
+                  <span>{compact ? 'อัปเดต' : 'อัปเดต SAP'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenSettingsModal}
+                  title="ตั้งค่าระบบและสิทธิ์ผู้ใช้งาน"
+                  className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:border-violet-300 hover:text-violet-800 transition-colors cursor-pointer"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                  {!compact && <span>ตั้งค่าระบบ</span>}
                 </button>
               </>
             )}

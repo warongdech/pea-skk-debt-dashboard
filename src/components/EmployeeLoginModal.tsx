@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyRound, ShieldCheck, UserCheck, X } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, ShieldCheck, UserCheck, X } from 'lucide-react';
 import type { EmployeeSession } from '../types/followup';
 import { loginEmployee } from '../utils/authService';
 
@@ -12,6 +12,7 @@ interface EmployeeLoginModalProps {
 export function EmployeeLoginModal({ open, onClose, onLoggedIn }: EmployeeLoginModalProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -68,14 +69,24 @@ export function EmployeeLoginModal({ open, onClose, onLoggedIn }: EmployeeLoginM
 
           <div className="space-y-1.5">
             <label className="block font-semibold text-slate-700">รหัสผ่าน (Password)</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="กรอกรหัสผ่าน"
-              autoComplete="current-password"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:border-violet-500"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="กรอกรหัสผ่าน"
+                autoComplete="current-password"
+                className="w-full rounded-xl border border-slate-200 pl-3.5 pr-10 py-2.5 text-sm focus:outline-none focus:border-violet-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-violet-700 cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600">
