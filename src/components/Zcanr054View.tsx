@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowUpDown,
   Download,
   Lock,
   Search,
@@ -19,16 +20,19 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { AgingBucket, MainOfficeCode, Zcanr054Item } from '../types/debt';
+import type { AgingBucket, MainOfficeCode, Zcajr001Plan, Zcanr054Item } from '../types/debt';
 import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { FOLLOWUP_STATUSES } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
 import { formatCompactTHB, formatInt, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
+import { AnimatedNumber } from './AnimatedNumber';
 import { FollowupCellButton } from './FollowupCellButton';
+import { PaginationBar } from './PaginationBar';
 
 interface Zcanr054ViewProps {
   items: Zcanr054Item[];
+  installmentPlans: Zcajr001Plan[];
   reportDate: string;
   initialPreset?: string;
   selectedMainOffice: 'ALL' | MainOfficeCode;
@@ -60,6 +64,7 @@ const AGING_COLORS: Record<AgingBucket, string> = {
 
 export function Zcanr054View({
   items,
+  installmentPlans,
   reportDate,
   initialPreset,
   selectedMainOffice,
@@ -73,8 +78,25 @@ export function Zcanr054View({
   const [controlAcct, setControlAcct] = useState<string>('ALL');
   const [followupFilter, setFollowupFilter] = useState<'ALL' | 'TRACKED' | 'UNTRACKED' | 'PROMISED'>('ALL');
   const [search, setSearch] = useState('');
+  const [sortKey, setSortKey] = useState<'officeName' | 'customerName' | 'amount' | 'daysOverdue'>('amount');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const pageSize = 25;
+
+  const planByDoc = useMemo(() => {
+    const m = new Map<string, Zcajr001Plan>();
+    for (const p of installmentPlans) m.set(p.planDoc, p);
+    return m;
+  }, [installmentPlans]);
+
+  const toggleSort = (key: 'officeName' | 'customerName' | 'amount' | 'daysOverdue') => {
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setSortKey(key);
+      setSortDir(key === 'officeName' || key === 'customerName' ? 'asc' : 'desc');
+    }
+    setPage(1);
+  };
 
   useEffect(() => {
     if (initialPreset === 'over1y') setAgingFilter('OVER1Y');
@@ -123,8 +145,13 @@ export function Zcanr054View({
         }
         return true;
       })
-      .sort((a, b) => b.amount - a.amount);
-  }, [items, selectedMainOffice, subOffice, controlAcct, agingFilter, followupFilter, search, latestNoteMap]);
+      .sort((a, b) => {
+        const mult = sortDir === 'asc' ? 1 : -1;
+        if (sortKey === 'officeName') return a.officeName.localeCompare(b.officeName, 'th') * mult;
+        if (sortKey === 'customerName') return a.customerName.localeCompare(b.customerName, 'th') * mult;
+        return ((a[sortKey] as number) - (b[sortKey] as number)) * mult;
+      });
+  }, [items, selectedMainOffice, subOffice, controlAcct, agingFilter, followupFilter, search, latestNoteMap, sortKey, sortDir]);
 
   const stats = useMemo(() => {
     const totalAmt = filtered.reduce((s, r) => s + r.amount, 0);
@@ -214,9 +241,9 @@ export function Zcanr054View({
             className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-violet-500"
           >
             <option value="ALL">ทุก กฟฟ. (D051–D053)</option>
-            <option value="D051">D051 กฟจ.สกลนคร (6 หน่วย)</option>
-            <option value="D052">D052 กฟอ.อากาศอำนวย (1 หน่วย)</option>
-            <option value="D053">D053 กฟอ.พรรณานิคม (2 หน่วย)</option>
+            <option value="D051">D051 กฟจ.สกลนคร (6 สาขา)</option>
+            <option value="D052">D052 กฟอ.อากาศอำนวย (1 สาขา)</option>
+            <option value="D053">D053 กฟอ.พรรณานิคม (2 สาขา)</option>
           </select>
 
           <select
@@ -227,7 +254,7 @@ export function Zcanr054View({
             }}
             className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-violet-500"
           >
-            <option value="ALL">ทุกหน่วยในกลุ่ม</option>
+            <option value="ALL">ทุกสาขาในกลุ่ม</option>
             {officeOptions.map((o) => (
               <option key={o.code} value={o.code}>
                 {o.code} {o.name}
@@ -273,7 +300,7 @@ export function Zcanr054View({
               { id: 'ALL', label: 'ทั้งหมด' },
               { id: 'OVER1Y', label: 'ค้าง >1 ปี' },
               { id: 'OVER90', label: 'ค้าง >90 วัน' },
-              { id: 'LOCKED', label: 'ล็อคติดตามหนี้ (X)' },
+              { id: 'LOCKED', label: 'ล็อค X' },
             ] as const
           ).map((seg) => (
             <button
@@ -295,46 +322,54 @@ export function Zcanr054View({
         </div>
       </div>
 
-      {/* SOLID GRADIENT KPI CARDS */}
+      {/* COHESIVE GRADIENT KPI CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-violet-700 to-purple-600 shadow-md">
-          <div className="flex items-center justify-between text-violet-100 text-xs font-semibold">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-indigo-900 to-indigo-700 shadow-md">
+          <div className="flex items-center justify-between text-indigo-200 text-xs font-semibold">
             <span>ยอดลูกหนี้ตามเงื่อนไข (ZCANR054)</span>
             <Wallet className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">฿{formatTHB(stats.totalAmt)}</div>
-          <div className="mt-1 text-xs text-violet-100 tabular-nums">{formatInt(filtered.length)} รายการ</div>
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.totalAmt} format="thb" prefix="฿" />
+          </div>
+          <div className="mt-1 text-xs text-indigo-200 tabular-nums">{formatInt(filtered.length)} รายการ</div>
         </div>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-rose-600 to-pink-600 shadow-md">
-          <div className="flex items-center justify-between text-rose-100 text-xs font-semibold">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-violet-900 to-violet-700 shadow-md">
+          <div className="flex items-center justify-between text-violet-200 text-xs font-semibold">
             <span>ลูกหนี้ค้างนานเกิน 1 ปี</span>
             <AlertCircle className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">฿{formatTHB(stats.over1yAmt)}</div>
-          <div className="mt-1 text-xs text-rose-100 tabular-nums">
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.over1yAmt} format="thb" prefix="฿" />
+          </div>
+          <div className="mt-1 text-xs text-violet-200 tabular-nums">
             {formatInt(stats.over1yCount)} รายการ ({((stats.over1yAmt / (stats.totalAmt || 1)) * 100).toFixed(1)}%)
           </div>
         </div>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-slate-800 to-slate-700 shadow-md">
-          <div className="flex items-center justify-between text-slate-200 text-xs font-semibold">
-            <span>รายการถูกล็อคการติดตามหนี้</span>
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-slate-900 to-slate-700 shadow-md">
+          <div className="flex items-center justify-between text-slate-300 text-xs font-semibold">
+            <span>รายการล็อค X</span>
             <Lock className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">{formatInt(stats.lockedCount)} รายการ</div>
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.lockedCount} format="int" suffix=" รายการ" />
+          </div>
           <div className="mt-1 text-xs text-slate-300 tabular-nums">
             คิดเป็น {((stats.lockedCount / (filtered.length || 1)) * 100).toFixed(1)}% ของรายการที่เลือก
           </div>
         </div>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-teal-600 to-emerald-600 shadow-md">
-          <div className="flex items-center justify-between text-teal-100 text-xs font-semibold">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-purple-900 to-purple-700 shadow-md">
+          <div className="flex items-center justify-between text-purple-200 text-xs font-semibold">
             <span>จำนวนลูกหนี้ (Unique CA)</span>
             <Users className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">{formatInt(stats.uniqueCA)} ราย</div>
-          <div className="mt-1 text-xs text-teal-100 tabular-nums">เฉลี่ย ฿{formatTHB(stats.totalAmt / (stats.uniqueCA || 1))} / ราย</div>
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.uniqueCA} format="int" suffix=" ราย" />
+          </div>
+          <div className="mt-1 text-xs text-purple-200 tabular-nums">เฉลี่ย ฿{formatTHB(stats.totalAmt / (stats.uniqueCA || 1))} / ราย</div>
         </div>
       </div>
 
@@ -423,25 +458,41 @@ export function Zcanr054View({
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-[#1E293B] text-white">
-                <th rowSpan={2} className="py-3 px-3 text-left font-semibold border-r border-slate-700/80">กฟฟ.</th>
+                <th rowSpan={2} className="py-3 px-3 text-left font-semibold border-r border-slate-700/80">
+                  <button type="button" onClick={() => toggleSort('officeName')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    สาขา กฟฟ. <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
                 <th colSpan={2} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-violet-950/60">
                   ข้อมูลลูกหนี้
                 </th>
                 <th colSpan={2} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-slate-800">
                   บัญชีคุมและรายละเอียด
                 </th>
-                <th colSpan={4} className="py-2 px-3 text-center font-semibold bg-rose-950/50">
+                <th colSpan={4} className="py-2 px-3 text-center font-semibold bg-indigo-950/50">
                   สถานะหนี้และการติดตาม
                 </th>
               </tr>
               <tr className="bg-slate-800 text-slate-200 text-[11px]">
                 <th className="py-2 px-3 text-left font-medium">CA / คลาส</th>
-                <th className="py-2 px-3 text-left font-medium border-r border-slate-700/80">ชื่อลูกหนี้</th>
+                <th className="py-2 px-3 text-left font-medium border-r border-slate-700/80">
+                  <button type="button" onClick={() => toggleSort('customerName')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    ชื่อลูกหนี้ <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
                 <th className="py-2 px-3 text-left font-medium">บัญชีคุม</th>
-                <th className="py-2 px-3 text-left font-medium border-r border-slate-700/80">คำอธิบาย / เอกสาร</th>
-                <th className="py-2 px-3 text-right font-medium">จำนวนเงิน (฿)</th>
-                <th className="py-2 px-3 text-center font-medium">ครบกำหนด / อายุหนี้</th>
-                <th className="py-2 px-3 text-center font-medium">ล็อค</th>
+                <th className="py-2 px-3 text-left font-medium border-r border-slate-700/80">คำอธิบาย / เอกสาร / ผ่อนพ่วง</th>
+                <th className="py-2 px-3 text-right font-medium">
+                  <button type="button" onClick={() => toggleSort('amount')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    จำนวนเงิน (฿) <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2 px-3 text-center font-medium">
+                  <button type="button" onClick={() => toggleSort('daysOverdue')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    อายุหนี้ <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2 px-3 text-center font-medium">ล็อค X</th>
                 <th className="py-2 px-3 text-left font-medium">ผลการติดตามล่าสุด</th>
               </tr>
             </thead>
@@ -468,6 +519,12 @@ export function Zcanr054View({
                   <td className="py-2.5 px-3 max-w-[180px]">
                     <div className="text-slate-800 truncate" title={r.description}>{r.description || '-'}</div>
                     <div className="text-[10px] text-slate-400 font-mono">Doc: {r.docNo}</div>
+                    {r.installmentDoc && (
+                      <div className="mt-0.5 text-[10px] font-semibold text-indigo-700">
+                        ผ่อนพ่วง: {r.installmentDoc}
+                        {planByDoc.get(r.installmentDoc) ? ` (${planByDoc.get(r.installmentDoc)!.totalUnpaidCount} งวด)` : ''}
+                      </div>
+                    )}
                   </td>
                   <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">
                     {formatTHB(r.amount)}
@@ -491,7 +548,7 @@ export function Zcanr054View({
                   <td className="py-2.5 px-3 text-center whitespace-nowrap">
                     {r.dunningLocked ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-white text-[10px] font-semibold">
-                        <Lock className="w-2.5 h-2.5" /> ล็อค (X)
+                        <Lock className="w-2.5 h-2.5" /> ล็อค X
                       </span>
                     ) : (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
@@ -524,30 +581,14 @@ export function Zcanr054View({
           </table>
         </div>
 
-        {/* Pagination */}
-        <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-          <span className="tabular-nums">
-            หน้า {page} จาก {totalPages} (แสดง {paged.length} จาก {formatInt(filtered.length)} รายการ)
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1.5 rounded-full border border-slate-200 bg-white disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
-            >
-              ก่อนหน้า
-            </button>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-3 py-1.5 rounded-full border border-slate-200 bg-white disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
-            >
-              ถัดไป
-            </button>
-          </div>
-        </div>
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          showingCount={paged.length}
+          totalCount={filtered.length}
+          unitLabel="รายการ"
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

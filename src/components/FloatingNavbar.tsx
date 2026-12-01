@@ -12,6 +12,7 @@ interface FloatingNavbarProps {
   onOpenLoginModal: () => void;
   onLogout: () => void;
   employee: EmployeeSession | null;
+  isAdmin: boolean;
   dataSourceLabel: string;
   isSheetConnected: boolean;
 }
@@ -24,6 +25,7 @@ export function FloatingNavbar({
   onOpenLoginModal,
   onLogout,
   employee,
+  isAdmin,
   dataSourceLabel,
   isSheetConnected,
 }: FloatingNavbarProps) {
@@ -60,7 +62,7 @@ export function FloatingNavbar({
             {!compact && (
               <div className="leading-tight">
                 <div className="text-sm font-bold text-slate-900 tracking-tight">
-                  PEA สกลนคร <span className="text-violet-700">Revenue Hub</span>
+                  PEA สกลนคร <span className="text-violet-800">Debt Hub</span>
                 </div>
                 <div className="text-[11px] text-slate-500 font-medium">
                   แผนกบริหารรายได้ค่าไฟฟ้า • D051–D053
@@ -104,28 +106,32 @@ export function FloatingNavbar({
 
           {/* Right Actions */}
           <div className="hidden sm:flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenSheetModal}
-              title={dataSourceLabel}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition-all cursor-pointer ${
-                isSheetConnected
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-teal-300 hover:text-teal-700'
-              }`}
-            >
-              <Cloud className="w-3.5 h-3.5" />
-              <span>{compact ? 'Sheet' : isSheetConnected ? 'Google Sheet ออนไลน์' : 'ต่อ Google Sheet'}</span>
-            </button>
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenSheetModal}
+                  title={dataSourceLabel}
+                  className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border transition-all cursor-pointer ${
+                    isSheetConnected
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-violet-300 hover:text-violet-800'
+                  }`}
+                >
+                  <Cloud className="w-3.5 h-3.5" />
+                  <span>{compact ? 'Sheet' : isSheetConnected ? 'Google Sheet ออนไลน์' : 'ต่อ Google Sheet'}</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={onOpenUploadModal}
-              className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-slate-900 text-white hover:bg-violet-700 transition-colors cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{compact ? 'อัปเดต' : 'อัปเดตรอบข้อมูลใหม่'}</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={onOpenUploadModal}
+                  className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-slate-900 text-white hover:bg-violet-800 transition-colors cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{compact ? 'อัปเดต' : 'อัปเดตรอบข้อมูลใหม่'}</span>
+                </button>
+              </>
+            )}
 
             {employee ? (
               <div className="flex items-center gap-1 rounded-full bg-violet-50 border border-violet-200 pl-2.5 pr-1.5 py-1 text-xs font-semibold text-violet-800">
@@ -196,28 +202,30 @@ export function FloatingNavbar({
             <FileSpreadsheet className="w-4 h-4" />
             รายงาน 2: ลูกหนี้อื่น
           </button>
-          <div className="pt-2 border-t border-slate-100 flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                onOpenSheetModal();
-                setMobileMenuOpen(false);
-              }}
-              className="flex-1 py-2 rounded-xl text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200"
-            >
-              Google Sheets
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onOpenUploadModal();
-                setMobileMenuOpen(false);
-              }}
-              className="flex-1 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white"
-            >
-              อัปเดตรอบใหม่
-            </button>
-          </div>
+          {isAdmin && (
+            <div className="pt-2 border-t border-slate-100 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenSheetModal();
+                  setMobileMenuOpen(false);
+                }}
+                className="flex-1 py-2 rounded-xl text-xs font-semibold bg-violet-50 text-violet-800 border border-violet-200"
+              >
+                Google Sheets
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenUploadModal();
+                  setMobileMenuOpen(false);
+                }}
+                className="flex-1 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white"
+              >
+                อัปเดตรอบใหม่
+              </button>
+            </div>
+          )}
         </div>
       )}
     </header>

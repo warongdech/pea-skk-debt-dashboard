@@ -42,7 +42,7 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
                 การไฟฟ้าส่วนภูมิภาคจังหวัดสกลนคร
               </div>
               <h1 className="text-lg font-extrabold tracking-tight">
-                PEA Revenue & Debt Hub
+                PEA Debt Hub
               </h1>
             </div>
           </div>

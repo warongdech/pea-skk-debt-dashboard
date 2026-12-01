@@ -4,6 +4,7 @@ import {
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
+  BarChart3,
   Building2,
   CalendarClock,
   Download,
@@ -11,12 +12,23 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import type { DebtStore, MainOfficeCode } from '../types/debt';
 import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
 import { computeElectricityDelta } from '../utils/deltaEngine';
 import { formatCompactTHB, formatInt, formatPct, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
+import { AnimatedNumber } from './AnimatedNumber';
 import { SnapshotProgressPanel } from './SnapshotProgressPanel';
 import { RecentFollowupsCard } from './RecentFollowupsCard';
 import { Zcanr030View } from './Zcanr030View';
@@ -85,22 +97,26 @@ export function ElectricityDashboard({
 
     const allBilledAmt = r030Sum.reduce((s, r) => s + r.amount, 0);
     const overdueAmt = r030.reduce((s, r) => s + r.overdueAmount, 0);
-    const govLargeAmt = r030
-      .filter((r) => r.acctClass === 'ราชการ - รายใหญ่')
-      .reduce((s, r) => s + r.overdueAmount, 0);
-    const privLargeAmt = r030
-      .filter((r) => r.acctClass === 'เอกชน - รายใหญ่')
-      .reduce((s, r) => s + r.overdueAmount, 0);
-    const govSmallAmt = r030
-      .filter((r) => r.acctClass === 'ราชการ - รายย่อย' || r.acctClass.includes('รัฐวิสาหกิจ'))
-      .reduce((s, r) => s + r.overdueAmount, 0);
-    const privSmallAmt = Math.max(0, overdueAmt - govLargeAmt - privLargeAmt - govSmallAmt);
+
+    // 3 Groups: เอกชนรายย่อย / เอกชนรายใหญ่ / ราชการและรัฐวิสาหกิจ
+    const privSmall = r030.filter((r) => r.acctClass === 'เอกชน - รายย่อย');
+    const privLarge = r030.filter((r) => r.acctClass === 'เอกชน - รายใหญ่');
+    const govAndState = r030.filter(
+      (r) => r.acctClass.includes('ราชการ') || r.acctClass.includes('รัฐวิสาหกิจ')
+    );
+
+    const privSmallAmt = privSmall.reduce((s, r) => s + r.overdueAmount, 0);
+    const privLargeAmt = privLarge.reduce((s, r) => s + r.overdueAmount, 0);
+    const govAndStateAmt = govAndState.reduce((s, r) => s + r.overdueAmount, 0);
+
     const over1y = r030.filter((r) => r.maxDaysOverdue > 365);
     const over1yAmt = over1y.reduce((s, r) => s + r.overdueAmount, 0);
 
     const i19Debt = i19.reduce((s, r) => s + r.debtTotal, 0);
     const i19Dep = i19.reduce((s, r) => s + r.depositAmount, 0);
-    const i19Ready = i19.filter((r) => r.actionGroup === 'ready_full_offset').length;
+    // ครบเกณฑ์ 30 วันจึงดำเนินการโอนหัก
+    const i19Eligible30 = i19.filter((r) => r.daysDisconnected >= 30 && r.depositAmount > 0);
+    const i19Waiting30 = i19.filter((r) => r.daysDisconnected < 30 && r.depositAmount > 0);
 
     const j01Amt = j01.reduce((s, p) => s + p.remainingAmount, 0);
     const j01OverdueAmt = j01.reduce((s, p) => s + p.overdueAmount, 0);
@@ -112,17 +128,20 @@ export function ElectricityDashboard({
       allBilledAmt,
       overdueAmt,
       overdueCount: r030.length,
-      govLargeAmt,
-      govLargeCount: r030.filter((r) => r.acctClass === 'ราชการ - รายใหญ่').length,
-      privLargeAmt,
-      govSmallAmt,
       privSmallAmt,
+      privSmallCount: privSmall.length,
+      privLargeAmt,
+      privLargeCount: privLarge.length,
+      govAndStateAmt,
+      govAndStateCount: govAndState.length,
       over1yCount: over1y.length,
       over1yAmt,
       i19Count: i19.length,
       i19Debt,
       i19Dep,
-      i19Ready,
+      i19Eligible30Count: i19Eligible30.length,
+      i19Eligible30Dep: i19Eligible30.reduce((s, r) => s + r.depositAmount, 0),
+      i19Waiting30Count: i19Waiting30.length,
       j01PlanCount: j01.length,
       j01Amt,
       j01OverdueAmt,
@@ -130,6 +149,35 @@ export function ElectricityDashboard({
       overdueRatio,
     };
   }, [cur, elecPlans, selectedMainOffice]);
+
+  // Dedicated D051 / D052 / D053 comparison chart data
+  const mainOfficeChartData = useMemo(() => {
+    const groups: { code: MainOfficeCode; label: string }[] = [
+      { code: 'D051', label: 'D051 กฟจ.สกลนคร (6 สาขา)' },
+      { code: 'D052', label: 'D052 อากาศอำนวย (1 สาขา)' },
+      { code: 'D053', label: 'D053 พรรณานิคม (2 สาขา)' },
+    ];
+    return groups.map((g) => {
+      const r030 = cur.zcanr030Overdue.filter((r) => r.mainCode === g.code);
+      const gov = r030
+        .filter((r) => r.acctClass.includes('ราชการ') || r.acctClass.includes('รัฐวิสาหกิจ'))
+        .reduce((s, r) => s + r.overdueAmount, 0);
+      const privL = r030
+        .filter((r) => r.acctClass === 'เอกชน - รายใหญ่')
+        .reduce((s, r) => s + r.overdueAmount, 0);
+      const privS = r030
+        .filter((r) => r.acctClass === 'เอกชน - รายย่อย')
+        .reduce((s, r) => s + r.overdueAmount, 0);
+      return {
+        code: g.code,
+        label: g.label,
+        gov: Math.round(gov),
+        privL: Math.round(privL),
+        privS: Math.round(privS),
+        total: Math.round(gov + privL + privS),
+      };
+    });
+  }, [cur.zcanr030Overdue]);
 
   const officeRows = useMemo(() => {
     const codes = Object.keys(OFFICE_MAP).filter(
@@ -143,17 +191,16 @@ export function ElectricityDashboard({
 
       const r030Amt = r030.reduce((s, r) => s + r.overdueAmount, 0);
       const r030GovAmt = r030
-        .filter((r) => r.acctClass.includes('ราชการ'))
+        .filter((r) => r.acctClass.includes('ราชการ') || r.acctClass.includes('รัฐวิสาหกิจ'))
         .reduce((s, r) => s + r.overdueAmount, 0);
       const r030Over1Y = r030
         .filter((r) => r.maxDaysOverdue > 365)
         .reduce((s, r) => s + r.overdueAmount, 0);
       const i19Dep = i19.reduce((s, r) => s + r.depositAmount, 0);
-      const i19Ready = i19.filter((r) => r.actionGroup === 'ready_full_offset').length;
+      const i19Eligible30 = i19.filter((r) => r.daysDisconnected >= 30 && r.depositAmount > 0).length;
       const j01Amt = j01.reduce((s, p) => s + p.remainingAmount, 0);
       const j01Overdue = j01.reduce((s, p) => s + p.overdueAmount, 0);
 
-      // Delta from waterfall items for this office
       const officeNew = waterfall.items.filter((it) => it.officeCode === code && it.status === 'new').length;
       const officeCleared = waterfall.items.filter((it) => it.officeCode === code && it.status === 'cleared').length;
 
@@ -166,7 +213,7 @@ export function ElectricityDashboard({
         r030Over1Y,
         i19Count: i19.length,
         i19Dep,
-        i19Ready,
+        i19Eligible30,
         j01Plans: j01.length,
         j01Amt,
         j01Overdue,
@@ -186,6 +233,7 @@ export function ElectricityDashboard({
     return (
       <Zcanr030View
         customers={cur.zcanr030Overdue}
+        installmentPlans={elecPlans}
         reportDate={cur.reportDate}
         initialPreset={preset}
         selectedMainOffice={selectedMainOffice}
@@ -235,10 +283,10 @@ export function ElectricityDashboard({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch pt-4">
         <div className="lg:col-span-7 flex flex-col justify-between space-y-5 animate-fade-up">
           <div className="space-y-3.5">
-            <div className="inline-flex flex-wrap items-center gap-2 rounded-full bg-white/85 backdrop-blur-md border border-violet-200/70 px-3.5 py-1.5 text-xs font-semibold text-violet-800 shadow-xs">
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-full bg-white/85 backdrop-blur-md border border-violet-200/70 px-3.5 py-1.5 text-xs font-semibold text-violet-900 shadow-xs">
               <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-violet-700" />
               </span>
               <span>รายงานที่ 1: ลูกหนี้ค่าไฟฟ้า</span>
               <span className="text-slate-300">•</span>
@@ -246,7 +294,7 @@ export function ElectricityDashboard({
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-[2.55rem] leading-[1.15] tracking-tight">
-              <span className="block font-extrabold bg-gradient-to-r from-violet-800 via-purple-600 to-teal-600 bg-clip-text text-transparent">
+              <span className="block font-extrabold bg-gradient-to-r from-violet-900 via-purple-700 to-indigo-700 bg-clip-text text-transparent">
                 ติดตามลูกหนี้ค่าไฟฟ้าค้างชำระ
               </span>
               <span className="block font-extrabold text-slate-900 mt-1">
@@ -256,9 +304,8 @@ export function ElectricityDashboard({
 
             <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
               บูรณาการ <strong className="text-slate-800">ZCANR030</strong> (ลูกหนี้ค่าไฟฟ้าค้างชำระ),{' '}
-              <strong className="text-slate-800">ZCAIR019</strong> (เงินประกันโอนหักหนี้) และ{' '}
-              <strong className="text-slate-800">ZCAJR001</strong> (ผ่อนชำระค่าไฟฟ้า)
-              พร้อมติดตามรายที่เข้าใหม่และปิดจบได้ในแต่ละรอบการอัปเดต
+              <strong className="text-slate-800">ZCAIR019</strong> (เงินประกันโอนหักหนี้ — เกณฑ์ปลดสาย ≥30 วัน) และ{' '}
+              <strong className="text-slate-800">ZCAJR001</strong> (ผ่อนชำระค่าไฟฟ้าพ่วงรายการหนี้)
             </p>
           </div>
 
@@ -268,9 +315,9 @@ export function ElectricityDashboard({
               {(
                 [
                   { id: 'ALL', label: 'ทั้งหมด (D051–D053)' },
-                  { id: 'D051', label: 'D051 กฟจ.สกลนคร (6)' },
-                  { id: 'D052', label: 'D052 อากาศอำนวย (1)' },
-                  { id: 'D053', label: 'D053 พรรณานิคม (2)' },
+                  { id: 'D051', label: 'D051 กฟจ.สกลนคร (6 สาขา)' },
+                  { id: 'D052', label: 'D052 อากาศอำนวย (1 สาขา)' },
+                  { id: 'D053', label: 'D053 พรรณานิคม (2 สาขา)' },
                 ] as const
               ).map((opt) => (
                 <button
@@ -280,7 +327,7 @@ export function ElectricityDashboard({
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     selectedMainOffice === opt.id
                       ? 'bg-slate-900 text-white shadow-sm'
-                      : 'bg-white/85 text-slate-600 border border-slate-200 hover:border-violet-300 hover:text-violet-700'
+                      : 'bg-white/85 text-slate-600 border border-slate-200 hover:border-violet-300 hover:text-violet-800'
                   }`}
                 >
                   {opt.label}
@@ -291,27 +338,27 @@ export function ElectricityDashboard({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => jump('zcanr030', 'gov_large')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-700 to-purple-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:-translate-y-0.5 transition-all cursor-pointer"
+                onClick={() => jump('zcanr030', 'gov_state')}
+                className="inline-flex items-center gap-1.5 rounded-full bg-violet-800 hover:bg-violet-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all cursor-pointer"
               >
                 <Building2 className="w-3.5 h-3.5" />
-                ราชการ/รายใหญ่ ({formatInt(metrics.govLargeCount)} หน่วยงาน)
+                ราชการและรัฐวิสาหกิจ ({formatInt(metrics.govAndStateCount)} ราย)
               </button>
               <button
                 type="button"
                 onClick={() => jump('zcanr030', 'over1y')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-600 to-pink-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:-translate-y-0.5 transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 hover:bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all cursor-pointer"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
                 ค้างเกิน 1 ปี ({formatInt(metrics.over1yCount)} ราย)
               </button>
               <button
                 type="button"
-                onClick={() => jump('zcair019', 'ready_full_offset')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-teal-600 to-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:-translate-y-0.5 transition-all cursor-pointer"
+                onClick={() => jump('zcair019', 'eligible30')}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-violet-300 hover:bg-violet-50 px-4 py-2 text-xs font-semibold text-violet-900 shadow-2xs transition-all cursor-pointer"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                พร้อมโอนหักเงินประกัน ({formatInt(metrics.i19Ready)} ราย)
+                ครบ 30 วันพร้อมโอนหัก ({formatInt(metrics.i19Eligible30Count)} ราย)
               </button>
             </div>
           </div>
@@ -321,16 +368,16 @@ export function ElectricityDashboard({
         <div className="lg:col-span-5 glass-card rounded-3xl p-6 flex flex-col justify-between animate-fade-up-delay-1">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-700 bg-violet-50 border border-violet-100 rounded-full px-2.5 py-0.5 mb-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-800 bg-violet-50 border border-violet-200/70 rounded-full px-2.5 py-0.5 mb-2">
                 <Sparkles className="w-3 h-3" />
                 ยอดค่าไฟฟ้าค้างชำระเกินกำหนด (ZCANR030)
               </div>
-              <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 tabular-nums tracking-tight">
-                ฿{formatCompactTHB(metrics.overdueAmt)}
+              <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+                <AnimatedNumber value={metrics.overdueAmt} format="compact" prefix="฿" />
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-slate-500 tabular-nums">
-                  {formatInt(metrics.overdueCount)} ราย (จากบิลรวม ฿{formatCompactTHB(metrics.allBilledAmt)})
+                  <AnimatedNumber value={metrics.overdueCount} format="int" /> ราย (จากบิลรวม ฿{formatCompactTHB(metrics.allBilledAmt)})
                 </span>
                 {store.previous && (
                   <span
@@ -368,91 +415,93 @@ export function ElectricityDashboard({
                 />
                 <defs>
                   <linearGradient id="elecGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#7C3AED" />
-                    <stop offset="100%" stopColor="#0D9488" />
+                    <stop offset="0%" stopColor="#5B21B6" />
+                    <stop offset="100%" stopColor="#4338CA" />
                   </linearGradient>
                 </defs>
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-sm font-extrabold text-slate-900 tabular-nums">
-                  {metrics.overdueRatio.toFixed(1)}%
+                <span className="text-sm font-extrabold text-slate-900">
+                  <AnimatedNumber value={metrics.overdueRatio} format="pct" decimals={1} suffix="%" />
                 </span>
                 <span className="text-[10px] text-slate-500 font-semibold">ค้างชำระ</span>
               </div>
             </div>
           </div>
 
-          {/* Stacked Progress Bar by Account Class */}
+          {/* Stacked Progress Bar: 3 Groups */}
           <div className="mt-5 space-y-2">
-            <div className="text-xs font-semibold text-slate-600">สัดส่วนหนี้ค่าไฟฟ้าค้างชำระแยกตามกลุ่มผู้ใช้ไฟ</div>
+            <div className="text-xs font-semibold text-slate-600">
+              สัดส่วนหนี้ค่าไฟฟ้าแยก 3 ประเภทผู้ใช้ไฟ
+            </div>
             <div className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
               <div
-                style={{ width: `${(metrics.govLargeAmt / (metrics.overdueAmt || 1)) * 100}%` }}
-                className="bg-sky-600"
-                title={`ราชการ-รายใหญ่: ฿${formatTHB(metrics.govLargeAmt)}`}
+                style={{ width: `${(metrics.govAndStateAmt / (metrics.overdueAmt || 1)) * 100}%` }}
+                className="bg-violet-800"
+                title={`ราชการและรัฐวิสาหกิจ: ฿${formatTHB(metrics.govAndStateAmt)}`}
               />
               <div
                 style={{ width: `${(metrics.privSmallAmt / (metrics.overdueAmt || 1)) * 100}%` }}
-                className="bg-violet-600"
-                title={`เอกชน-รายย่อย: ฿${formatTHB(metrics.privSmallAmt)}`}
+                className="bg-indigo-500"
+                title={`เอกชนรายย่อย: ฿${formatTHB(metrics.privSmallAmt)}`}
               />
               <div
                 style={{ width: `${(metrics.privLargeAmt / (metrics.overdueAmt || 1)) * 100}%` }}
-                className="bg-rose-500"
-                title={`เอกชน-รายใหญ่: ฿${formatTHB(metrics.privLargeAmt)}`}
-              />
-              <div
-                style={{ width: `${(metrics.govSmallAmt / (metrics.overdueAmt || 1)) * 100}%` }}
-                className="bg-teal-500"
-                title={`ราชการ/รัฐวิสาหกิจ-รายย่อย: ฿${formatTHB(metrics.govSmallAmt)}`}
+                className="bg-slate-500"
+                title={`เอกชนรายใหญ่: ฿${formatTHB(metrics.privLargeAmt)}`}
               />
             </div>
-            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px]">
               <span className="flex items-center gap-1.5 text-slate-600">
-                <span className="w-2.5 h-2.5 rounded-full bg-sky-600" />
-                ราชการรายใหญ่ <strong className="text-slate-900 tabular-nums">{formatPct(metrics.govLargeAmt, metrics.overdueAmt)}</strong>
+                <span className="w-2.5 h-2.5 rounded-full bg-violet-800 shrink-0" />
+                ราชการ/รัฐวิสาหกิจ{' '}
+                <strong className="text-slate-900 tabular-nums">
+                  {formatPct(metrics.govAndStateAmt, metrics.overdueAmt)}
+                </strong>
               </span>
               <span className="flex items-center gap-1.5 text-slate-600">
-                <span className="w-2.5 h-2.5 rounded-full bg-violet-600" />
-                เอกชนรายย่อย <strong className="text-slate-900 tabular-nums">{formatPct(metrics.privSmallAmt, metrics.overdueAmt)}</strong>
+                <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 shrink-0" />
+                เอกชนรายย่อย{' '}
+                <strong className="text-slate-900 tabular-nums">
+                  {formatPct(metrics.privSmallAmt, metrics.overdueAmt)}
+                </strong>
               </span>
               <span className="flex items-center gap-1.5 text-slate-600">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                เอกชนรายใหญ่ <strong className="text-slate-900 tabular-nums">{formatPct(metrics.privLargeAmt, metrics.overdueAmt)}</strong>
-              </span>
-              <span className="flex items-center gap-1.5 text-slate-600">
-                <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
-                ราชการรายย่อย <strong className="text-slate-900 tabular-nums">{formatPct(metrics.govSmallAmt, metrics.overdueAmt)}</strong>
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0" />
+                เอกชนรายใหญ่{' '}
+                <strong className="text-slate-900 tabular-nums">
+                  {formatPct(metrics.privLargeAmt, metrics.overdueAmt)}
+                </strong>
               </span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4 COLOR-FLOOD BENTO CARDS */}
+      {/* 4 COHESIVE BENTO CARDS (PEA Violet & Slate Analogous Palette) */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 animate-fade-up-delay-2">
         <button
           type="button"
           onClick={() => jump('zcanr030')}
-          style={{ '--card-accent': '#7C3AED' } as React.CSSProperties}
+          style={{ '--card-accent': '#5B21B6' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
-              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-violet-50 text-violet-700 border border-violet-100 flex items-center justify-center">
+              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-violet-50 text-violet-800 border border-violet-200/60 flex items-center justify-center">
                 <Zap className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-violet-700">ZCANR030</span>
+              <span className="card-muted text-[11px] font-bold text-violet-800">ZCANR030</span>
             </div>
             <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ลูกหนี้ค่าไฟฟ้าค้างชำระ</h3>
-            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
-              ฿{formatCompactTHB(metrics.overdueAmt)}
+            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
+              <AnimatedNumber value={metrics.overdueAmt} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
               {formatInt(metrics.overdueCount)} ราย • ค้าง &gt;1 ปี ฿{formatCompactTHB(metrics.over1yAmt)}
             </p>
           </div>
-          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-violet-700">
+          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-violet-800">
             <span>เจาะลึกรายชื่อ CA</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
@@ -460,54 +509,54 @@ export function ElectricityDashboard({
 
         <button
           type="button"
-          onClick={() => jump('zcanr030', 'gov_large')}
-          style={{ '--card-accent': '#0284C7' } as React.CSSProperties}
+          onClick={() => jump('zcanr030', 'gov_state')}
+          style={{ '--card-accent': '#4338CA' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
-              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-sky-50 text-sky-700 border border-sky-100 flex items-center justify-center">
+              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-800 border border-indigo-200/60 flex items-center justify-center">
                 <Building2 className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-sky-700">KEY ACCOUNTS</span>
+              <span className="card-muted text-[11px] font-bold text-indigo-800">GOV &amp; STATE</span>
             </div>
-            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ราชการ & รายใหญ่ค้างชำระ</h3>
-            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
-              ฿{formatCompactTHB(metrics.govLargeAmt + metrics.privLargeAmt)}
+            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ราชการและรัฐวิสาหกิจ</h3>
+            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
+              <AnimatedNumber value={metrics.govAndStateAmt} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
-              คิดเป็น {formatPct(metrics.govLargeAmt + metrics.privLargeAmt, metrics.overdueAmt)} ของหนี้ค้างทั้งหมด
+              {formatInt(metrics.govAndStateCount)} ราย ({formatPct(metrics.govAndStateAmt, metrics.overdueAmt)})
             </p>
           </div>
-          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-sky-700">
-            <span>ติดตามหน่วยงานสำคัญ</span>
+          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-indigo-800">
+            <span>ติดตามหน่วยงานราชการ</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
         </button>
 
         <button
           type="button"
-          onClick={() => jump('zcair019')}
-          style={{ '--card-accent': '#0D9488' } as React.CSSProperties}
+          onClick={() => jump('zcair019', 'eligible30')}
+          style={{ '--card-accent': '#334155' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
-              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-teal-50 text-teal-700 border border-teal-100 flex items-center justify-center">
+              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-slate-100 text-slate-800 border border-slate-200 flex items-center justify-center">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-teal-700">ZCAIR019</span>
+              <span className="card-muted text-[11px] font-bold text-slate-700">ZCAIR019 (≥30 วัน)</span>
             </div>
-            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">เงินประกันโอนหักหนี้ค่าไฟ</h3>
-            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
-              ฿{formatCompactTHB(metrics.i19Dep)}
+            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ครบ 30 วันพร้อมโอนหัก</h3>
+            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
+              <AnimatedNumber value={metrics.i19Eligible30Count} format="int" suffix=" ราย" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
-              ปลดสาย {formatInt(metrics.i19Count)} ราย • ปิดบัญชีได้ทันที {formatInt(metrics.i19Ready)} ราย
+              เงินประกัน ฿{formatCompactTHB(metrics.i19Eligible30Dep)} • รอครบ 30 วัน {formatInt(metrics.i19Waiting30Count)} ราย
             </p>
           </div>
-          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-teal-700">
-            <span>จัดการโอนหักเงินประกัน</span>
+          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-slate-800">
+            <span>บริหารจัดการโอนหักหนี้</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
         </button>
@@ -515,32 +564,59 @@ export function ElectricityDashboard({
         <button
           type="button"
           onClick={() => jump('zcajr001')}
-          style={{ '--card-accent': '#E11D48' } as React.CSSProperties}
+          style={{ '--card-accent': '#6D28D9' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
-              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center">
+              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-purple-50 text-purple-800 border border-purple-200/60 flex items-center justify-center">
                 <CalendarClock className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-rose-600">ZCAJR001 (ค่าไฟ)</span>
+              <span className="card-muted text-[11px] font-bold text-purple-800">ZCAJR001 (ค่าไฟ)</span>
             </div>
             <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ผ่อนชำระหนี้ค่าไฟฟ้า</h3>
-            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
-              ฿{formatCompactTHB(metrics.j01Amt)}
+            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
+              <AnimatedNumber value={metrics.j01Amt} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
               {formatInt(metrics.j01PlanCount)} แผน • เลยกำหนด {formatInt(metrics.j01OverduePlans)} แผน
             </p>
           </div>
-          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-rose-600">
+          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-purple-800">
             <span>เลยกำหนด ฿{formatCompactTHB(metrics.j01OverdueAmt)}</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
         </button>
       </section>
 
-      {/* SNAPSHOT PROGRESS PANEL (WATERFALL + TREND + NEW/CLEARED DIFF) */}
+      {/* DEDICATED D051 / D052 / D053 COMPARISON CHART */}
+      <section className="glass-card rounded-3xl p-6">
+        <div className="mb-4">
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-violet-800" />
+            เปรียบเทียบลูกหนี้ค่าไฟฟ้าค้างชำระ แยก กฟฟ. D051 / D052 / D053 (3 ประเภทผู้ใช้ไฟ)
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            แสดงยอดค้างชำระแยกชัดเจนระหว่าง D051 (กฟจ.สกลนคร), D052 (อากาศอำนวย) และ D053 (พรรณานิคม)
+          </p>
+        </div>
+        <div className="h-64 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={mainOfficeChartData} margin={{ top: 8, right: 16, left: 4, bottom: 4 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#334155', fontWeight: 600 }} tickLine={false} />
+              <YAxis tickFormatter={(v) => formatCompactTHB(v)} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+              <Tooltip formatter={(v) => `฿${formatTHB(Number(v ?? 0))}`} />
+              <Legend wrapperStyle={{ fontSize: '12px' }} />
+              <Bar dataKey="gov" name="ราชการและรัฐวิสาหกิจ" fill="#5B21B6" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="privS" name="เอกชน - รายย่อย" fill="#6366F1" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="privL" name="เอกชน - รายใหญ่" fill="#64748B" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+
+      {/* SNAPSHOT PROGRESS PANEL */}
       <SnapshotProgressPanel
         title="วิเคราะห์ความคืบหน้าลูกหนี้ค่าไฟฟ้ารายรอบ (เข้าใหม่ / ปิดจบ / เปลี่ยนแปลง)"
         accentColor="violet"
@@ -568,9 +644,11 @@ export function ElectricityDashboard({
         <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              ตารางสรุปลูกหนี้ค่าไฟฟ้ารายหน่วย กฟฟ. (9 หน่วย)
+              ตารางสรุปลูกหนี้ค่าไฟฟ้ารายสาขา กฟฟ. (9 สาขา)
             </h2>
-            <p className="text-xs text-slate-500">เปรียบเทียบยอดค้างชำระ ZCANR030, เงินประกัน ZCAIR019 และผ่อนชำระค่าไฟฟ้า</p>
+            <p className="text-xs text-slate-500">
+              เปรียบเทียบยอดค้างชำระ ZCANR030, เงินประกันครบ 30 วัน ZCAIR019 และผ่อนชำระค่าไฟฟ้า
+            </p>
           </div>
           <button
             type="button"
@@ -578,13 +656,13 @@ export function ElectricityDashboard({
               exportRowsToExcel(
                 officeRows.map((r) => ({
                   'รหัส กฟฟ.': r.code,
-                  'ชื่อ กฟฟ.': r.name,
+                  'ชื่อสาขา กฟฟ.': r.name,
                   'ค้างชำระ (ราย)': r.r030Count,
                   'ยอดค้างชำระ (บาท)': r.r030Amt,
-                  'ราชการค้างชำระ (บาท)': r.r030GovAmt,
+                  'ราชการและรัฐวิสาหกิจ (บาท)': r.r030GovAmt,
                   'ค้างเกิน 1 ปี (บาท)': r.r030Over1Y,
                   'เงินประกันหักหนี้ (บาท)': r.i19Dep,
-                  'พร้อมปิดบัญชี (ราย)': r.i19Ready,
+                  'ครบ 30 วันพร้อมโอนหัก (ราย)': r.i19Eligible30,
                   'ผ่อนชำระค่าไฟ (บาท)': r.j01Amt,
                   'ผ่อนเลยกำหนด (บาท)': r.j01Overdue,
                 })),
@@ -592,7 +670,7 @@ export function ElectricityDashboard({
                 `PEA_SKK_Electricity_Summary_${cur.reportDate}.xlsx`
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             ส่งออก Excel
@@ -603,24 +681,24 @@ export function ElectricityDashboard({
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-[#1E293B] text-white">
-                <th rowSpan={2} className="py-3 px-4 text-left font-semibold border-r border-slate-700/80">กฟฟ.</th>
+                <th rowSpan={2} className="py-3 px-4 text-left font-semibold border-r border-slate-700/80">สาขา กฟฟ.</th>
                 <th colSpan={4} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-violet-950/60">
                   ลูกหนี้ค่าไฟฟ้าค้างชำระ (ZCANR030)
                 </th>
-                <th colSpan={2} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-teal-950/50">
+                <th colSpan={2} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-slate-800">
                   เงินประกัน (019)
                 </th>
-                <th colSpan={2} className="py-2 px-3 text-center font-semibold bg-rose-950/50">
+                <th colSpan={2} className="py-2 px-3 text-center font-semibold bg-indigo-950/50">
                   ผ่อนชำระค่าไฟ (001)
                 </th>
               </tr>
               <tr className="bg-slate-800 text-slate-200 text-[11px]">
                 <th className="py-2 px-3 text-right font-medium">จำนวนราย</th>
                 <th className="py-2 px-3 text-right font-medium">ยอดค้างรวม (฿)</th>
-                <th className="py-2 px-3 text-right font-medium">ราชการ (฿)</th>
+                <th className="py-2 px-3 text-right font-medium">ราชการ/รัฐวิสาหกิจ (฿)</th>
                 <th className="py-2 px-3 text-right font-medium border-r border-slate-700/80">ค้าง &gt;1 ปี (฿)</th>
                 <th className="py-2 px-3 text-right font-medium">เงินประกัน (฿)</th>
-                <th className="py-2 px-3 text-center font-medium border-r border-slate-700/80">ปิดบัญชีทันที</th>
+                <th className="py-2 px-3 text-center font-medium border-r border-slate-700/80">ครบ 30 วันพร้อมหัก</th>
                 <th className="py-2 px-3 text-right font-medium">คงเหลือ (฿)</th>
                 <th className="py-2 px-3 text-right font-medium">เลยกำหนด (฿)</th>
               </tr>
@@ -644,14 +722,16 @@ export function ElectricityDashboard({
                     )}
                   </td>
                   <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900">{formatTHB(row.r030Amt)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-sky-700 font-semibold">{formatTHB(row.r030GovAmt)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-rose-600 font-semibold border-r border-slate-100">
+                  <td className="py-2.5 px-3 text-right tabular-nums text-violet-800 font-semibold">{formatTHB(row.r030GovAmt)}</td>
+                  <td className="py-2.5 px-3 text-right tabular-nums text-rose-700 font-semibold border-r border-slate-100">
                     {formatTHB(row.r030Over1Y)}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-teal-700 font-semibold">{formatTHB(row.i19Dep)}</td>
-                  <td className="py-2.5 px-3 text-center tabular-nums border-r border-slate-100">{formatInt(row.i19Ready)} ราย</td>
+                  <td className="py-2.5 px-3 text-right tabular-nums text-slate-800 font-semibold">{formatTHB(row.i19Dep)}</td>
+                  <td className="py-2.5 px-3 text-center tabular-nums font-semibold text-violet-800 border-r border-slate-100">
+                    {formatInt(row.i19Eligible30)} ราย
+                  </td>
                   <td className="py-2.5 px-3 text-right tabular-nums text-slate-800">{formatTHB(row.j01Amt)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-rose-600 font-semibold">
+                  <td className="py-2.5 px-3 text-right tabular-nums text-rose-700 font-semibold">
                     {row.j01Overdue > 0 ? formatTHB(row.j01Overdue) : '-'}
                   </td>
                 </tr>

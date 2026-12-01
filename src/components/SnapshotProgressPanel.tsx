@@ -26,6 +26,7 @@ import type { DeltaStatus, SnapshotHistoryPoint } from '../types/debt';
 import type { WaterfallSummary } from '../utils/deltaEngine';
 import { formatCompactTHB, formatInt, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
+import { PaginationBar } from './PaginationBar';
 
 interface SnapshotProgressPanelProps {
   title: string;
@@ -429,29 +430,14 @@ export function SnapshotProgressPanel({
             </div>
 
             {totalPages > 1 && (
-              <div className="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span className="tabular-nums">
-                  หน้า {page} / {totalPages}
-                </span>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="px-2.5 py-1 rounded-full border border-slate-200 disabled:opacity-40 cursor-pointer"
-                  >
-                    ก่อนหน้า
-                  </button>
-                  <button
-                    type="button"
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="px-2.5 py-1 rounded-full border border-slate-200 disabled:opacity-40 cursor-pointer"
-                  >
-                    ถัดไป
-                  </button>
-                </div>
-              </div>
+              <PaginationBar
+                page={page}
+                totalPages={totalPages}
+                showingCount={paged.length}
+                totalCount={filteredItems.length}
+                unitLabel="รายการ"
+                onPageChange={setPage}
+              />
             )}
           </div>
         </>

@@ -4,18 +4,30 @@ import {
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
+  BarChart3,
   CalendarClock,
   Download,
   FileSpreadsheet,
   Lock,
   Sparkles,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import type { DebtStore, MainOfficeCode } from '../types/debt';
 import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
 import { computeOtherDebtDelta } from '../utils/deltaEngine';
 import { formatCompactTHB, formatInt, formatPct, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
+import { AnimatedNumber } from './AnimatedNumber';
 import { SnapshotProgressPanel } from './SnapshotProgressPanel';
 import { RecentFollowupsCard } from './RecentFollowupsCard';
 import { Zcanr054View } from './Zcanr054View';
@@ -82,7 +94,6 @@ export function OtherDebtDashboard({
     const j01OverdueAmt = j01.reduce((s, p) => s + p.overdueAmount, 0);
     const j01OverduePlans = j01.filter((p) => p.planStatus === 'overdue').length;
 
-    // Top 3 control accounts for stacked bar
     const tradeOther = n54.filter((r) => r.controlAcctCode === '12010110').reduce((s, r) => s + r.amount, 0);
     const violation = n54.filter((r) => r.controlAcctCode === '12010030').reduce((s, r) => s + r.amount, 0);
     const miscOther = Math.max(0, n54Total - tradeOther - violation);
@@ -103,6 +114,27 @@ export function OtherDebtDashboard({
       miscOther,
     };
   }, [cur.zcanr054, otherPlans, selectedMainOffice]);
+
+  // Dedicated D051 / D052 / D053 comparison chart data
+  const mainOfficeChartData = useMemo(() => {
+    const groups: { code: MainOfficeCode; label: string }[] = [
+      { code: 'D051', label: 'D051 กฟจ.สกลนคร (6 สาขา)' },
+      { code: 'D052', label: 'D052 อากาศอำนวย (1 สาขา)' },
+      { code: 'D053', label: 'D053 พรรณานิคม (2 สาขา)' },
+    ];
+    return groups.map((g) => {
+      const n54 = cur.zcanr054.filter((r) => r.mainCode === g.code);
+      const total = n54.reduce((s, r) => s + r.amount, 0);
+      const over1y = n54.filter((r) => r.daysOverdue > 365).reduce((s, r) => s + r.amount, 0);
+      const violation = n54.filter((r) => r.controlAcctCode === '12010030').reduce((s, r) => s + r.amount, 0);
+      return {
+        label: g.label,
+        total: Math.round(total),
+        over1y: Math.round(over1y),
+        violation: Math.round(violation),
+      };
+    });
+  }, [cur.zcanr054]);
 
   const officeRows = useMemo(() => {
     const codes = Object.keys(OFFICE_MAP).filter(
@@ -141,6 +173,7 @@ export function OtherDebtDashboard({
     return (
       <Zcanr054View
         items={cur.zcanr054}
+        installmentPlans={otherPlans}
         reportDate={cur.reportDate}
         initialPreset={preset}
         selectedMainOffice={selectedMainOffice}
@@ -176,10 +209,10 @@ export function OtherDebtDashboard({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch pt-4">
         <div className="lg:col-span-7 flex flex-col justify-between space-y-5 animate-fade-up">
           <div className="space-y-3.5">
-            <div className="inline-flex flex-wrap items-center gap-2 rounded-full bg-white/85 backdrop-blur-md border border-indigo-200/70 px-3.5 py-1.5 text-xs font-semibold text-indigo-800 shadow-xs">
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-full bg-white/85 backdrop-blur-md border border-indigo-200/70 px-3.5 py-1.5 text-xs font-semibold text-indigo-900 shadow-xs">
               <span className="relative flex h-2.5 w-2.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-600" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-700" />
               </span>
               <span>รายงานที่ 2: ลูกหนี้อื่น / ลูกหนี้การค้าอื่น</span>
               <span className="text-slate-300">•</span>
@@ -187,7 +220,7 @@ export function OtherDebtDashboard({
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-[2.55rem] leading-[1.15] tracking-tight">
-              <span className="block font-extrabold bg-gradient-to-r from-indigo-800 via-blue-600 to-teal-600 bg-clip-text text-transparent">
+              <span className="block font-extrabold bg-gradient-to-r from-slate-900 via-indigo-800 to-violet-800 bg-clip-text text-transparent">
                 ติดตามลูกหนี้อื่นและลูกหนี้การค้าอื่น
               </span>
               <span className="block font-extrabold text-slate-900 mt-1">
@@ -208,9 +241,9 @@ export function OtherDebtDashboard({
               {(
                 [
                   { id: 'ALL', label: 'ทั้งหมด (D051–D053)' },
-                  { id: 'D051', label: 'D051 กฟจ.สกลนคร (6)' },
-                  { id: 'D052', label: 'D052 อากาศอำนวย (1)' },
-                  { id: 'D053', label: 'D053 พรรณานิคม (2)' },
+                  { id: 'D051', label: 'D051 กฟจ.สกลนคร (6 สาขา)' },
+                  { id: 'D052', label: 'D052 อากาศอำนวย (1 สาขา)' },
+                  { id: 'D053', label: 'D053 พรรณานิคม (2 สาขา)' },
                 ] as const
               ).map((opt) => (
                 <button
@@ -220,7 +253,7 @@ export function OtherDebtDashboard({
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     selectedMainOffice === opt.id
                       ? 'bg-slate-900 text-white shadow-sm'
-                      : 'bg-white/85 text-slate-600 border border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
+                      : 'bg-white/85 text-slate-600 border border-slate-200 hover:border-indigo-300 hover:text-indigo-800'
                   }`}
                 >
                   {opt.label}
@@ -232,7 +265,7 @@ export function OtherDebtDashboard({
               <button
                 type="button"
                 onClick={() => jump('zcanr054', 'over1y')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-600 to-pink-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:-translate-y-0.5 transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-800 hover:bg-indigo-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all cursor-pointer"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
                 ลูกหนี้อื่นค้างเกิน 1 ปี ({formatInt(metrics.over1yCount)} รายการ)
@@ -240,15 +273,15 @@ export function OtherDebtDashboard({
               <button
                 type="button"
                 onClick={() => jump('zcanr054', 'locked')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-800 transition-all cursor-pointer"
               >
                 <Lock className="w-3.5 h-3.5" />
-                รายการล็อคติดตามหนี้ ({formatInt(metrics.lockedCount)})
+                รายการล็อค X ({formatInt(metrics.lockedCount)})
               </button>
               <button
                 type="button"
                 onClick={() => jump('zcajr001')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-700 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:-translate-y-0.5 transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white border border-indigo-300 hover:bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-900 shadow-2xs transition-all cursor-pointer"
               >
                 <CalendarClock className="w-3.5 h-3.5" />
                 ผ่อนชำระละเมิดสิทธิ/ชนเสา ({formatInt(metrics.j01PlanCount)} แผน)
@@ -261,15 +294,17 @@ export function OtherDebtDashboard({
         <div className="lg:col-span-5 glass-card rounded-3xl p-6 flex flex-col justify-between animate-fade-up-delay-1">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-full px-2.5 py-0.5 mb-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200/70 rounded-full px-2.5 py-0.5 mb-2">
                 <Sparkles className="w-3 h-3" />
                 ยอดลูกหนี้อื่นคงค้างรวม (ZCANR054)
               </div>
-              <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 tabular-nums tracking-tight">
-                ฿{formatTHB(metrics.n54Total, 2)}
+              <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+                <AnimatedNumber value={metrics.n54Total} format="thb" prefix="฿" decimals={2} />
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-slate-500 tabular-nums">{formatInt(metrics.n54Count)} รายการ</span>
+                <span className="text-slate-500 tabular-nums">
+                  <AnimatedNumber value={metrics.n54Count} format="int" /> รายการ
+                </span>
                 {store.previous && (
                   <span
                     className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
@@ -306,14 +341,14 @@ export function OtherDebtDashboard({
                 />
                 <defs>
                   <linearGradient id="otherGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#4F46E5" />
-                    <stop offset="100%" stopColor="#E11D48" />
+                    <stop offset="0%" stopColor="#312E81" />
+                    <stop offset="100%" stopColor="#6D28D9" />
                   </linearGradient>
                 </defs>
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-sm font-extrabold text-slate-900 tabular-nums">
-                  {metrics.over1yPct.toFixed(1)}%
+                <span className="text-sm font-extrabold text-slate-900">
+                  <AnimatedNumber value={metrics.over1yPct} format="pct" decimals={1} suffix="%" />
                 </span>
                 <span className="text-[10px] text-slate-500 font-semibold">เกิน 1 ปี</span>
               </div>
@@ -325,28 +360,28 @@ export function OtherDebtDashboard({
             <div className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
               <div
                 style={{ width: `${(metrics.tradeOther / (metrics.n54Total || 1)) * 100}%` }}
-                className="bg-indigo-600"
+                className="bg-indigo-800"
               />
               <div
                 style={{ width: `${(metrics.violation / (metrics.n54Total || 1)) * 100}%` }}
-                className="bg-rose-500"
+                className="bg-violet-600"
               />
               <div
                 style={{ width: `${(metrics.miscOther / (metrics.n54Total || 1)) * 100}%` }}
-                className="bg-teal-500"
+                className="bg-slate-400"
               />
             </div>
             <div className="grid grid-cols-3 gap-1.5 text-[11px]">
               <span className="flex items-center gap-1 text-slate-600 truncate">
-                <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-indigo-800 shrink-0" />
                 การค้าอื่น <strong className="text-slate-900">{formatPct(metrics.tradeOther, metrics.n54Total)}</strong>
               </span>
               <span className="flex items-center gap-1 text-slate-600 truncate">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-violet-600 shrink-0" />
                 ละเมิดสิทธิ <strong className="text-slate-900">{formatPct(metrics.violation, metrics.n54Total)}</strong>
               </span>
               <span className="flex items-center gap-1 text-slate-600 truncate">
-                <span className="w-2.5 h-2.5 rounded-full bg-teal-500 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0" />
                 บัญชีอื่นฯ <strong className="text-slate-900">{formatPct(metrics.miscOther, metrics.n54Total)}</strong>
               </span>
             </div>
@@ -354,28 +389,28 @@ export function OtherDebtDashboard({
         </div>
       </section>
 
-      {/* 4 COLOR-FLOOD BENTO CARDS */}
+      {/* 4 COHESIVE BENTO CARDS */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 animate-fade-up-delay-2">
         <button
           type="button"
           onClick={() => jump('zcanr054')}
-          style={{ '--card-accent': '#4F46E5' } as React.CSSProperties}
+          style={{ '--card-accent': '#312E81' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
-              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-700 border border-indigo-100 flex items-center justify-center">
+              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-800 border border-indigo-200/60 flex items-center justify-center">
                 <FileSpreadsheet className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-indigo-700">ZCANR054</span>
+              <span className="card-muted text-[11px] font-bold text-indigo-800">ZCANR054</span>
             </div>
             <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ลูกหนี้อื่นทั้งหมด (7 บัญชีคุม)</h3>
-            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
-              ฿{formatCompactTHB(metrics.n54Total)}
+            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
+              <AnimatedNumber value={metrics.n54Total} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">{formatInt(metrics.n54Count)} รายการ</p>
           </div>
-          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-indigo-700">
+          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-indigo-800">
             <span>ตรวจสอบทุกรายการ</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
@@ -384,25 +419,25 @@ export function OtherDebtDashboard({
         <button
           type="button"
           onClick={() => jump('zcanr054', 'over1y')}
-          style={{ '--card-accent': '#E11D48' } as React.CSSProperties}
+          style={{ '--card-accent': '#4C1D95' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
-              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center">
+              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-violet-50 text-violet-800 border border-violet-200/60 flex items-center justify-center">
                 <AlertTriangle className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-rose-600">AGING &gt; 1Y</span>
+              <span className="card-muted text-[11px] font-bold text-violet-800">AGING &gt; 1Y</span>
             </div>
             <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ลูกหนี้อื่นค้างนานเกิน 1 ปี</h3>
-            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
-              ฿{formatCompactTHB(metrics.over1yAmt)}
+            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
+              <AnimatedNumber value={metrics.over1yAmt} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
               {formatInt(metrics.over1yCount)} รายการ ({metrics.over1yPct.toFixed(1)}% ของยอดรวม)
             </p>
           </div>
-          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-rose-600">
+          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-violet-800">
             <span>เร่งรัด/ดำเนินการทางกฎหมาย</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
@@ -411,25 +446,25 @@ export function OtherDebtDashboard({
         <button
           type="button"
           onClick={() => jump('zcajr001')}
-          style={{ '--card-accent': '#0D9488' } as React.CSSProperties}
+          style={{ '--card-accent': '#4338CA' } as React.CSSProperties}
           className="flood-card p-5 text-left flex flex-col justify-between cursor-pointer"
         >
           <div>
             <div className="flex items-center justify-between">
-              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-teal-50 text-teal-700 border border-teal-100 flex items-center justify-center">
+              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-800 border border-indigo-200/60 flex items-center justify-center">
                 <CalendarClock className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-teal-700">ZCAJR001 (อื่น)</span>
+              <span className="card-muted text-[11px] font-bold text-indigo-800">ZCAJR001 (อื่น)</span>
             </div>
             <h3 className="card-title mt-4 text-sm font-bold text-slate-900">ผ่อนชำระละเมิดสิทธิ/ชนเสา</h3>
-            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
-              ฿{formatCompactTHB(metrics.j01Total)}
+            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
+              <AnimatedNumber value={metrics.j01Total} format="compact" prefix="฿" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
               {formatInt(metrics.j01PlanCount)} แผน • เลยกำหนด {formatInt(metrics.j01OverduePlans)} แผน
             </p>
           </div>
-          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-teal-700">
+          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-indigo-800">
             <span>เลยกำหนด ฿{formatCompactTHB(metrics.j01OverdueAmt)}</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
@@ -443,24 +478,51 @@ export function OtherDebtDashboard({
         >
           <div>
             <div className="flex items-center justify-between">
-              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center">
+              <div className="card-icon-badge w-11 h-11 rounded-2xl bg-slate-100 text-slate-800 border border-slate-200 flex items-center justify-center">
                 <Lock className="w-5 h-5" />
               </div>
-              <span className="card-muted text-[11px] font-bold text-slate-600">DUNNING LOCK</span>
+              <span className="card-muted text-[11px] font-bold text-slate-700">ล็อค X</span>
             </div>
-            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">รายการถูกล็อคการติดตามหนี้</h3>
-            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
-              {formatInt(metrics.lockedCount)} รายการ
+            <h3 className="card-title mt-4 text-sm font-bold text-slate-900">รายการล็อค X</h3>
+            <div className="card-value mt-1 text-2xl font-extrabold text-slate-900">
+              <AnimatedNumber value={metrics.lockedCount} format="int" suffix=" รายการ" />
             </div>
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
-              ตรวจสอบสาเหตุการล็อค (X) ในระบบ SAP
+              ตรวจสอบสาเหตุการล็อค X ในระบบ SAP
             </p>
           </div>
-          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-slate-700">
-            <span>ดูรายการที่ถูกล็อค</span>
+          <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-slate-800">
+            <span>ดูรายการล็อค X</span>
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
         </button>
+      </section>
+
+      {/* DEDICATED D051 / D052 / D053 COMPARISON CHART */}
+      <section className="glass-card rounded-3xl p-6">
+        <div className="mb-4">
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-indigo-800" />
+            เปรียบเทียบลูกหนี้อื่น แยก กฟฟ. D051 / D052 / D053
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            เปรียบเทียบยอดลูกหนี้อื่นรวม, ยอดค้างเกิน 1 ปี และหนี้ละเมิดสิทธิ ระหว่าง D051, D052 และ D053
+          </p>
+        </div>
+        <div className="h-64 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={mainOfficeChartData} margin={{ top: 8, right: 16, left: 4, bottom: 4 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#334155', fontWeight: 600 }} tickLine={false} />
+              <YAxis tickFormatter={(v) => formatCompactTHB(v)} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+              <Tooltip formatter={(v) => `฿${formatTHB(Number(v ?? 0))}`} />
+              <Legend wrapperStyle={{ fontSize: '12px' }} />
+              <Bar dataKey="total" name="ยอดลูกหนี้อื่นรวม" fill="#312E81" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="over1y" name="ค้างเกิน 1 ปี" fill="#6D28D9" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="violation" name="หนี้ละเมิดสิทธิ" fill="#64748B" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </section>
 
       {/* SNAPSHOT PROGRESS PANEL */}
@@ -491,7 +553,7 @@ export function OtherDebtDashboard({
         <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              ตารางสรุปลูกหนี้อื่นรายหน่วย กฟฟ. (9 หน่วย)
+              ตารางสรุปลูกหนี้อื่นรายสาขา กฟฟ. (9 สาขา)
             </h2>
             <p className="text-xs text-slate-500">สรุปยอดลูกหนี้อื่น ZCANR054, หนี้ละเมิดสิทธิ, ค้างเกิน 1 ปี และผ่อนชำระลูกหนี้อื่น</p>
           </div>
@@ -501,19 +563,19 @@ export function OtherDebtDashboard({
               exportRowsToExcel(
                 officeRows.map((r) => ({
                   'รหัส กฟฟ.': r.code,
-                  'ชื่อ กฟฟ.': r.name,
+                  'ชื่อสาขา กฟฟ.': r.name,
                   'จำนวนรายการ': r.n54Count,
                   'ยอดลูกหนี้อื่นรวม (บาท)': r.n54Amt,
                   'หนี้ละเมิดสิทธิ (บาท)': r.violationAmt,
                   'ค้างเกิน 1 ปี (บาท)': r.over1yAmt,
-                  'ล็อคติดตามหนี้ (รายการ)': r.locked,
+                  'ล็อค X (รายการ)': r.locked,
                   'ผ่อนชำระลูกหนี้อื่น (บาท)': r.j01Amt,
                 })),
                 'OtherDebt_Summary',
                 `PEA_SKK_OtherDebt_Summary_${cur.reportDate}.xlsx`
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             ส่งออก Excel
@@ -524,12 +586,12 @@ export function OtherDebtDashboard({
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-[#1E293B] text-white">
-                <th className="py-3 px-4 text-left font-semibold">กฟฟ.</th>
+                <th className="py-3 px-4 text-left font-semibold">สาขา กฟฟ.</th>
                 <th className="py-3 px-3 text-right font-semibold">รายการ</th>
                 <th className="py-3 px-3 text-right font-semibold">ยอดลูกหนี้อื่น (฿)</th>
                 <th className="py-3 px-3 text-right font-semibold">ละเมิดสิทธิ (฿)</th>
                 <th className="py-3 px-3 text-right font-semibold">ค้าง &gt;1 ปี (฿)</th>
-                <th className="py-3 px-3 text-right font-semibold">ล็อคติดตาม</th>
+                <th className="py-3 px-3 text-right font-semibold">ล็อค X</th>
                 <th className="py-3 px-3 text-right font-semibold">ผ่อนชำระอื่น (฿)</th>
               </tr>
             </thead>
@@ -544,14 +606,14 @@ export function OtherDebtDashboard({
                   </td>
                   <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">{formatInt(row.n54Count)}</td>
                   <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900">{formatTHB(row.n54Amt)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-indigo-700 font-semibold">
+                  <td className="py-2.5 px-3 text-right tabular-nums text-indigo-800 font-semibold">
                     {row.violationAmt > 0 ? formatTHB(row.violationAmt) : '-'}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-rose-600 font-semibold">
+                  <td className="py-2.5 px-3 text-right tabular-nums text-rose-700 font-semibold">
                     {row.over1yAmt > 0 ? formatTHB(row.over1yAmt) : '-'}
                   </td>
                   <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">{formatInt(row.locked)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-teal-700 font-semibold">
+                  <td className="py-2.5 px-3 text-right tabular-nums text-slate-800 font-semibold">
                     {row.j01Amt > 0 ? formatTHB(row.j01Amt) : '-'}
                   </td>
                 </tr>

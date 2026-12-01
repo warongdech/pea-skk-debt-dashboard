@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowUpDown,
   CalendarClock,
   ChevronDown,
   ChevronRight,
@@ -15,7 +16,9 @@ import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
 import { formatInt, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
+import { AnimatedNumber } from './AnimatedNumber';
 import { FollowupCellButton } from './FollowupCellButton';
+import { PaginationBar } from './PaginationBar';
 
 interface Zcajr001ViewProps {
   plans: Zcajr001Plan[];
@@ -42,9 +45,20 @@ export function Zcajr001View({
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'overdue' | 'due30' | 'future'>('ALL');
   const [itemTypeFilter, setItemTypeFilter] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [sortKey, setSortKey] = useState<'officeName' | 'customerName' | 'remainingAmount' | 'overdueAmount'>('overdueAmount');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [expandedPlan, setExpandedPlan] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 20;
+
+  const toggleSort = (key: 'officeName' | 'customerName' | 'remainingAmount' | 'overdueAmount') => {
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setSortKey(key);
+      setSortDir(key === 'officeName' || key === 'customerName' ? 'asc' : 'desc');
+    }
+    setPage(1);
+  };
 
   useEffect(() => {
     if (initialPreset === 'overdue') setStatusFilter('overdue');
@@ -81,8 +95,13 @@ export function Zcajr001View({
         if (!hay.includes(q)) return false;
       }
       return true;
+    }).sort((a, b) => {
+      const mult = sortDir === 'asc' ? 1 : -1;
+      if (sortKey === 'officeName') return a.officeName.localeCompare(b.officeName, 'th') * mult;
+      if (sortKey === 'customerName') return a.customerName.localeCompare(b.customerName, 'th') * mult;
+      return ((a[sortKey] as number) - (b[sortKey] as number)) * mult;
     });
-  }, [plans, selectedMainOffice, subOffice, statusFilter, itemTypeFilter, search]);
+  }, [plans, selectedMainOffice, subOffice, statusFilter, itemTypeFilter, search, sortKey, sortDir]);
 
   const stats = useMemo(() => {
     const totalRemaining = filtered.reduce((s, p) => s + p.remainingAmount, 0);
@@ -146,9 +165,9 @@ export function Zcajr001View({
             className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
           >
             <option value="ALL">ทุก กฟฟ. (D051–D053)</option>
-            <option value="D051">D051 กฟจ.สกลนคร (6 หน่วย)</option>
-            <option value="D052">D052 กฟอ.อากาศอำนวย (1 หน่วย)</option>
-            <option value="D053">D053 กฟอ.พรรณานิคม (2 หน่วย)</option>
+            <option value="D051">D051 กฟจ.สกลนคร (6 สาขา)</option>
+            <option value="D052">D052 กฟอ.อากาศอำนวย (1 สาขา)</option>
+            <option value="D053">D053 กฟอ.พรรณานิคม (2 สาขา)</option>
           </select>
 
           <select
@@ -159,7 +178,7 @@ export function Zcajr001View({
             }}
             className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
           >
-            <option value="ALL">ทุกหน่วยในกลุ่ม</option>
+            <option value="ALL">ทุกสาขาในกลุ่ม</option>
             {officeOptions.map((o) => (
               <option key={o.code} value={o.code}>
                 {o.code} {o.name}
@@ -212,51 +231,59 @@ export function Zcajr001View({
         </div>
       </div>
 
-      {/* SOLID GRADIENT KPI CARDS */}
+      {/* COHESIVE GRADIENT KPI CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-rose-600 to-pink-600 shadow-md">
-          <div className="flex items-center justify-between text-rose-100 text-xs font-semibold">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-violet-900 to-violet-700 shadow-md">
+          <div className="flex items-center justify-between text-violet-200 text-xs font-semibold">
             <span>ยอดผ่อนชำระเลยกำหนดแล้ว</span>
             <AlertTriangle className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">฿{formatTHB(stats.overdueAmt)}</div>
-          <div className="mt-1 text-xs text-rose-100 tabular-nums">
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.overdueAmt} format="thb" prefix="฿" />
+          </div>
+          <div className="mt-1 text-xs text-violet-200 tabular-nums">
             {formatInt(stats.overduePlanCount)} แผนผ่อนที่ต้องเร่งติดตาม
           </div>
         </div>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-amber-600 to-orange-500 shadow-md">
-          <div className="flex items-center justify-between text-amber-100 text-xs font-semibold">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-indigo-900 to-indigo-700 shadow-md">
+          <div className="flex items-center justify-between text-indigo-200 text-xs font-semibold">
             <span>ใกล้ครบกำหนดภายใน 30 วัน</span>
             <Clock className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">฿{formatTHB(stats.due30Amt)}</div>
-          <div className="mt-1 text-xs text-amber-100">แนะนำแจ้งเตือนลูกหนี้ล่วงหน้า</div>
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.due30Amt} format="thb" prefix="฿" />
+          </div>
+          <div className="mt-1 text-xs text-indigo-200">แนะนำแจ้งเตือนลูกหนี้ล่วงหน้า</div>
         </div>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-violet-700 to-purple-600 shadow-md">
-          <div className="flex items-center justify-between text-violet-100 text-xs font-semibold">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-slate-900 to-slate-700 shadow-md">
+          <div className="flex items-center justify-between text-slate-300 text-xs font-semibold">
             <span>ยอดผ่อนคงเหลือทั้งหมด</span>
             <CalendarClock className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">฿{formatTHB(stats.totalRemaining)}</div>
-          <div className="mt-1 text-xs text-violet-100 tabular-nums">
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.totalRemaining} format="thb" prefix="฿" />
+          </div>
+          <div className="mt-1 text-xs text-slate-300 tabular-nums">
             {formatInt(filtered.length)} แผน • {formatInt(stats.totalUnpaidInst)} งวดค้างชำระ
           </div>
         </div>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-teal-600 to-emerald-600 shadow-md">
-          <div className="flex items-center justify-between text-teal-100 text-xs font-semibold">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-purple-900 to-purple-700 shadow-md">
+          <div className="flex items-center justify-between text-purple-200 text-xs font-semibold">
             <span>อัตราแผนผ่อนปกติ (ไม่ค้างงวด)</span>
             <FileCheck2 className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">
-            {filtered.length > 0
-              ? (((filtered.length - stats.overduePlanCount) / filtered.length) * 100).toFixed(1)
-              : '0.0'}
-            %
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber
+              value={filtered.length > 0 ? ((filtered.length - stats.overduePlanCount) / filtered.length) * 100 : 0}
+              format="pct"
+              decimals={1}
+              suffix="%"
+            />
           </div>
-          <div className="mt-1 text-xs text-teal-100 tabular-nums">
+          <div className="mt-1 text-xs text-purple-200 tabular-nums">
             {formatInt(filtered.length - stats.overduePlanCount)} จาก {formatInt(filtered.length)} แผน
           </div>
         </div>
@@ -296,21 +323,37 @@ export function Zcajr001View({
             <thead>
               <tr className="bg-[#1E293B] text-white">
                 <th rowSpan={2} className="py-3 px-3 w-8" />
-                <th rowSpan={2} className="py-3 px-3 text-left font-semibold border-r border-slate-700/80">กฟฟ.</th>
-                <th colSpan={2} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-violet-950/60">
-                  ข้อมูลแผนผ่อนชำระ
+                <th rowSpan={2} className="py-3 px-3 text-left font-semibold border-r border-slate-700/80">
+                  <button type="button" onClick={() => toggleSort('officeName')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    สาขา กฟฟ. <ArrowUpDown className="w-3 h-3" />
+                  </button>
                 </th>
-                <th colSpan={3} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-rose-950/50">
+                <th colSpan={2} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-violet-950/60">
+                  ข้อมูลแผนผ่อนชำระ (พ่วงเอกสารหนี้ตั้งต้น)
+                </th>
+                <th colSpan={3} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-slate-800">
                   ยอดเงินและงวดคงค้าง (฿)
                 </th>
                 <th rowSpan={2} className="py-3 px-3 text-center font-semibold border-r border-slate-700/80">สถานะ</th>
                 <th rowSpan={2} className="py-3 px-3 text-left font-semibold">ผลการติดตามล่าสุด</th>
               </tr>
               <tr className="bg-slate-800 text-slate-200 text-[11px]">
-                <th className="py-2 px-3 text-left font-medium">CA / ชื่อลูกหนี้</th>
-                <th className="py-2 px-3 text-left font-medium border-r border-slate-700/80">เลขที่แผน / ประเภท</th>
-                <th className="py-2 px-3 text-right font-medium">คงเหลือรวม</th>
-                <th className="py-2 px-3 text-right font-medium">เลยกำหนด</th>
+                <th className="py-2 px-3 text-left font-medium">
+                  <button type="button" onClick={() => toggleSort('customerName')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    CA / ชื่อลูกหนี้ <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2 px-3 text-left font-medium border-r border-slate-700/80">เลขที่แผน / ประเภท / เอกสารตั้งต้น</th>
+                <th className="py-2 px-3 text-right font-medium">
+                  <button type="button" onClick={() => toggleSort('remainingAmount')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    คงเหลือรวม <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2 px-3 text-right font-medium">
+                  <button type="button" onClick={() => toggleSort('overdueAmount')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    เลยกำหนด <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
                 <th className="py-2 px-3 text-center font-medium border-r border-slate-700/80">งวดเลยกำหนด / ทั้งหมด</th>
               </tr>
             </thead>
@@ -433,29 +476,14 @@ export function Zcajr001View({
           </table>
         </div>
 
-        <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-          <span className="tabular-nums">
-            หน้า {page} จาก {totalPages} (แสดง {paged.length} จาก {formatInt(filtered.length)} แผน)
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1.5 rounded-full border border-slate-200 bg-white disabled:opacity-40 cursor-pointer"
-            >
-              ก่อนหน้า
-            </button>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-3 py-1.5 rounded-full border border-slate-200 bg-white disabled:opacity-40 cursor-pointer"
-            >
-              ถัดไป
-            </button>
-          </div>
-        </div>
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          showingCount={paged.length}
+          totalCount={filtered.length}
+          unitLabel="แผน"
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

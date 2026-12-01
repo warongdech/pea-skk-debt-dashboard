@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowUpDown,
   Building2,
   Download,
   Lock,
@@ -19,16 +20,19 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { AgingBucket, MainOfficeCode, Zcanr030OverdueCustomer } from '../types/debt';
+import type { AgingBucket, MainOfficeCode, Zcajr001Plan, Zcanr030OverdueCustomer } from '../types/debt';
 import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { FOLLOWUP_STATUSES } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
 import { formatCompactTHB, formatInt, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
+import { AnimatedNumber } from './AnimatedNumber';
 import { FollowupCellButton } from './FollowupCellButton';
+import { PaginationBar } from './PaginationBar';
 
 interface Zcanr030ViewProps {
   customers: Zcanr030OverdueCustomer[];
+  installmentPlans: Zcajr001Plan[];
   reportDate: string;
   initialPreset?: string;
   selectedMainOffice: 'ALL' | MainOfficeCode;
@@ -48,16 +52,25 @@ const OVERDUE_BUCKETS: AgingBucket[] = [
 ];
 
 const BUCKET_COLORS: Record<string, string> = {
-  '1-30 วัน': '#0EA5E9',
-  '31-60 วัน': '#6366F1',
-  '61-90 วัน': '#8B5CF6',
-  '91-180 วัน': '#F59E0B',
-  '181-365 วัน': '#F97316',
-  'เกิน 1 ปี': '#E11D48',
+  '1-30 วัน': '#94A3B8',
+  '31-60 วัน': '#64748B',
+  '61-90 วัน': '#6366F1',
+  '91-180 วัน': '#7C3AED',
+  '181-365 วัน': '#5B21B6',
+  'เกิน 1 ปี': '#4C1D95',
 };
+
+type SortKey = 'officeName' | 'customerName' | 'billCount' | 'overdueAmount' | 'maxDaysOverdue';
+
+function getCustomerGroup3(acctClass: string): 'priv_small' | 'priv_large' | 'gov_state' {
+  if (acctClass.includes('ราชการ') || acctClass.includes('รัฐวิสาหกิจ')) return 'gov_state';
+  if (acctClass === 'เอกชน - รายใหญ่') return 'priv_large';
+  return 'priv_small';
+}
 
 export function Zcanr030View({
   customers,
+  installmentPlans,
   reportDate,
   initialPreset,
   selectedMainOffice,
@@ -67,15 +80,17 @@ export function Zcanr030View({
   onOpenFollowup,
 }: Zcanr030ViewProps) {
   const [subOffice, setSubOffice] = useState('ALL');
-  const [acctClass, setAcctClass] = useState('ALL');
-  const [quickFilter, setQuickFilter] = useState<'ALL' | 'GOV_LARGE' | 'MULTI2' | 'OVER1Y'>('ALL');
+  const [group3, setGroup3] = useState<'ALL' | 'priv_small' | 'priv_large' | 'gov_state'>('ALL');
+  const [quickFilter, setQuickFilter] = useState<'ALL' | 'MULTI2' | 'OVER1Y' | 'HAS_INST'>('ALL');
   const [followupFilter, setFollowupFilter] = useState<'ALL' | 'TRACKED' | 'UNTRACKED' | 'PROMISED'>('ALL');
   const [search, setSearch] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('overdueAmount');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const pageSize = 25;
 
   useEffect(() => {
-    if (initialPreset === 'gov_large') setQuickFilter('GOV_LARGE');
+    if (initialPreset === 'gov_state' || initialPreset === 'gov_large') setGroup3('gov_state');
     else if (initialPreset === 'multi2') setQuickFilter('MULTI2');
     else if (initialPreset === 'over1y') setQuickFilter('OVER1Y');
     setPage(1);
@@ -86,10 +101,13 @@ export function Zcanr030View({
     setPage(1);
   }, [selectedMainOffice]);
 
-  const acctClasses = useMemo(
-    () => Array.from(new Set(customers.map((c) => c.acctClass).filter(Boolean))).sort(),
-    [customers]
-  );
+  const planByCa = useMemo(() => {
+    const m = new Map<string, Zcajr001Plan>();
+    for (const p of installmentPlans) {
+      if (!m.has(p.ca)) m.set(p.ca, p);
+    }
+    return m;
+  }, [installmentPlans]);
 
   const officeOptions = useMemo(
     () =>
@@ -99,15 +117,24 @@ export function Zcanr030View({
     [selectedMainOffice]
   );
 
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setSortKey(key);
+      setSortDir(key === 'officeName' || key === 'customerName' ? 'asc' : 'desc');
+    }
+    setPage(1);
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return customers.filter((c) => {
+    const list = customers.filter((c) => {
       if (selectedMainOffice !== 'ALL' && c.mainCode !== selectedMainOffice) return false;
       if (subOffice !== 'ALL' && c.officeCode !== subOffice) return false;
-      if (acctClass !== 'ALL' && c.acctClass !== acctClass) return false;
-      if (quickFilter === 'GOV_LARGE' && !c.acctClass.includes('รายใหญ่')) return false;
+      if (group3 !== 'ALL' && getCustomerGroup3(c.acctClass) !== group3) return false;
       if (quickFilter === 'MULTI2' && c.billCount < 2) return false;
       if (quickFilter === 'OVER1Y' && c.maxDaysOverdue <= 365) return false;
+      if (quickFilter === 'HAS_INST' && !c.hasInstallment && !planByCa.has(c.ca)) return false;
       const note = latestNoteMap.get(`R030:${c.ca}`);
       if (followupFilter === 'TRACKED' && !note) return false;
       if (followupFilter === 'UNTRACKED' && note) return false;
@@ -118,18 +145,25 @@ export function Zcanr030View({
       }
       return true;
     });
-  }, [customers, selectedMainOffice, subOffice, acctClass, quickFilter, followupFilter, search, latestNoteMap]);
+
+    const mult = sortDir === 'asc' ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (sortKey === 'officeName') return a.officeName.localeCompare(b.officeName, 'th') * mult;
+      if (sortKey === 'customerName') return a.customerName.localeCompare(b.customerName, 'th') * mult;
+      return ((a[sortKey] as number) - (b[sortKey] as number)) * mult;
+    });
+  }, [customers, selectedMainOffice, subOffice, group3, quickFilter, followupFilter, search, latestNoteMap, planByCa, sortKey, sortDir]);
 
   const stats = useMemo(() => {
     const totalAmt = filtered.reduce((s, c) => s + c.overdueAmount, 0);
     const totalBills = filtered.reduce((s, c) => s + c.billCount, 0);
-    const govLarge = filtered.filter((c) => c.acctClass === 'ราชการ - รายใหญ่');
+    const govState = filtered.filter((c) => getCustomerGroup3(c.acctClass) === 'gov_state');
     const over1y = filtered.filter((c) => c.maxDaysOverdue > 365);
     return {
       totalAmt,
       totalBills,
-      govLargeAmt: govLarge.reduce((s, c) => s + c.overdueAmount, 0),
-      govLargeCount: govLarge.length,
+      govStateAmt: govState.reduce((s, c) => s + c.overdueAmount, 0),
+      govStateCount: govState.length,
       over1yAmt: over1y.reduce((s, c) => s + c.overdueAmount, 0),
       over1yCount: over1y.length,
     };
@@ -154,29 +188,29 @@ export function Zcanr030View({
 
   const handleExport = () => {
     exportRowsToExcel(
-      filtered.slice(0, 15000).map((c) => ({
-        'กลุ่ม กฟฟ.': c.mainCode,
-        'รหัส กฟฟ.': c.officeCode,
-        'ชื่อ กฟฟ.': c.officeName,
-        'สายจดหน่วย': c.route,
-        'หมายเลขผู้ใช้ไฟฟ้า (CA)': c.ca,
-        'ชื่อ-สกุล': c.customerName,
-        'คลาสบัญชี': c.acctClass,
-        'ประเภทอัตรา': c.rateType,
-        'จำนวนบิลค้าง': c.billCount,
-        'ยอดค้างชำระ (บาท)': c.overdueAmount,
-        'ครบกำหนดเก่าสุด': c.oldestDueDate,
-        'ค้างสูงสุด (วัน)': c.maxDaysOverdue,
-        'ช่วงอายุหนี้': c.agingBucket,
-        'ล็อคติดตามหนี้': c.dunningLocked ? 'X' : '',
-        'มีแผนผ่อน': c.hasInstallment ? 'มี' : '',
-        'สถานะติดตามล่าสุด': latestNoteMap.get(`R030:${c.ca}`)
-          ? FOLLOWUP_STATUSES[latestNoteMap.get(`R030:${c.ca}`)!.status]?.label
-          : '',
-        'บันทึกติดตามล่าสุด': latestNoteMap.get(`R030:${c.ca}`)?.note || '',
-        'วันนัดชำระ': latestNoteMap.get(`R030:${c.ca}`)?.promiseDate || '',
-        'ผู้บันทึก': latestNoteMap.get(`R030:${c.ca}`)?.employeeName || '',
-      })),
+      filtered.slice(0, 15000).map((c) => {
+        const plan = planByCa.get(c.ca);
+        return {
+          'กลุ่ม กฟฟ.': c.mainCode,
+          'รหัสสาขา กฟฟ.': c.officeCode,
+          'ชื่อสาขา กฟฟ.': c.officeName,
+          'สายจดหน่วย': c.route,
+          'หมายเลขผู้ใช้ไฟฟ้า (CA)': c.ca,
+          'ชื่อ-สกุล': c.customerName,
+          'คลาสบัญชี': c.acctClass,
+          'จำนวนบิลค้าง': c.billCount,
+          'ยอดค้างชำระ (บาท)': c.overdueAmount,
+          'ครบกำหนดเก่าสุด': c.oldestDueDate,
+          'ค้างสูงสุด (วัน)': c.maxDaysOverdue,
+          'ช่วงอายุหนี้': c.agingBucket,
+          'ล็อค X': c.dunningLocked ? 'ล็อค X' : '',
+          'แผนผ่อนชำระพ่วง': plan ? `${plan.planDoc} (ค้าง ${plan.totalUnpaidCount} งวด / ฿${formatTHB(plan.remainingAmount)})` : '',
+          'สถานะติดตามล่าสุด': latestNoteMap.get(`R030:${c.ca}`)
+            ? FOLLOWUP_STATUSES[latestNoteMap.get(`R030:${c.ca}`)!.status]?.label
+            : '',
+          'บันทึกติดตามล่าสุด': latestNoteMap.get(`R030:${c.ca}`)?.note || '',
+        };
+      }),
       'ZCANR030_Overdue',
       `ZCANR030_Overdue_${reportDate}.xlsx`
     );
@@ -202,9 +236,9 @@ export function Zcanr030View({
             className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
           >
             <option value="ALL">ทุก กฟฟ. (D051–D053)</option>
-            <option value="D051">D051 กฟจ.สกลนคร (6 หน่วย)</option>
-            <option value="D052">D052 กฟอ.อากาศอำนวย (1 หน่วย)</option>
-            <option value="D053">D053 กฟอ.พรรณานิคม (2 หน่วย)</option>
+            <option value="D051">D051 กฟจ.สกลนคร (6 สาขา)</option>
+            <option value="D052">D052 กฟอ.อากาศอำนวย (1 สาขา)</option>
+            <option value="D053">D053 กฟอ.พรรณานิคม (2 สาขา)</option>
           </select>
 
           <select
@@ -215,7 +249,7 @@ export function Zcanr030View({
             }}
             className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
           >
-            <option value="ALL">ทุกหน่วยในกลุ่ม</option>
+            <option value="ALL">ทุกสาขาในกลุ่ม</option>
             {officeOptions.map((o) => (
               <option key={o.code} value={o.code}>
                 {o.code} {o.name}
@@ -224,19 +258,17 @@ export function Zcanr030View({
           </select>
 
           <select
-            value={acctClass}
+            value={group3}
             onChange={(e) => {
-              setAcctClass(e.target.value);
+              setGroup3(e.target.value as 'ALL' | 'priv_small' | 'priv_large' | 'gov_state');
               setPage(1);
             }}
             className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
           >
-            <option value="ALL">ทุกคลาสบัญชี</option>
-            {acctClasses.map((ac) => (
-              <option key={ac} value={ac}>
-                {ac}
-              </option>
-            ))}
+            <option value="ALL">ทุกประเภท (3 กลุ่ม)</option>
+            <option value="priv_small">เอกชน - รายย่อย</option>
+            <option value="priv_large">เอกชน - รายใหญ่</option>
+            <option value="gov_state">ราชการและรัฐวิสาหกิจ</option>
           </select>
 
           <select
@@ -257,10 +289,10 @@ export function Zcanr030View({
         <div className="flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-full">
           {(
             [
-              { id: 'ALL', label: 'ค้างชำระทั้งหมด' },
-              { id: 'GOV_LARGE', label: 'รายใหญ่ (ราชการ+เอกชน)' },
+              { id: 'ALL', label: 'ทั้งหมด' },
               { id: 'MULTI2', label: 'ค้าง ≥2 บิล' },
               { id: 'OVER1Y', label: 'ค้าง >1 ปี' },
+              { id: 'HAS_INST', label: 'มีแผนผ่อนพ่วง' },
             ] as const
           ).map((seg) => (
             <button
@@ -272,7 +304,7 @@ export function Zcanr030View({
               }}
               className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 quickFilter === seg.id
-                  ? 'bg-violet-700 text-white shadow-xs'
+                  ? 'bg-violet-800 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -282,50 +314,56 @@ export function Zcanr030View({
         </div>
       </div>
 
-      {/* SOLID GRADIENT KPI CARDS */}
+      {/* COHESIVE GRADIENT KPI CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-violet-700 to-purple-600 shadow-md">
-          <div className="flex items-center justify-between text-violet-100 text-xs font-semibold">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-violet-900 to-violet-700 shadow-md">
+          <div className="flex items-center justify-between text-violet-200 text-xs font-semibold">
             <span>ยอดค่าไฟฟ้าค้างชำระ (ZCANR030)</span>
             <Zap className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">฿{formatCompactTHB(stats.totalAmt)}</div>
-          <div className="mt-1 text-xs text-violet-100 tabular-nums">
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.totalAmt} format="compact" prefix="฿" />
+          </div>
+          <div className="mt-1 text-xs text-violet-200 tabular-nums">
             {formatInt(filtered.length)} ราย ({formatInt(stats.totalBills)} บิล)
           </div>
         </div>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-sky-600 to-indigo-600 shadow-md">
-          <div className="flex items-center justify-between text-sky-100 text-xs font-semibold">
-            <span>ราชการ - รายใหญ่ค้างชำระ</span>
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-indigo-900 to-indigo-700 shadow-md">
+          <div className="flex items-center justify-between text-indigo-200 text-xs font-semibold">
+            <span>ราชการและรัฐวิสาหกิจ</span>
             <Building2 className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">฿{formatCompactTHB(stats.govLargeAmt)}</div>
-          <div className="mt-1 text-xs text-sky-100 tabular-nums">
-            {formatInt(stats.govLargeCount)} หน่วยงาน
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.govStateAmt} format="compact" prefix="฿" />
+          </div>
+          <div className="mt-1 text-xs text-indigo-200 tabular-nums">
+            {formatInt(stats.govStateCount)} ราย
           </div>
         </div>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-rose-600 to-pink-600 shadow-md">
-          <div className="flex items-center justify-between text-rose-100 text-xs font-semibold">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-slate-900 to-slate-700 shadow-md">
+          <div className="flex items-center justify-between text-slate-300 text-xs font-semibold">
             <span>ค่าไฟฟ้าค้างเกิน 1 ปี</span>
             <AlertTriangle className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">฿{formatCompactTHB(stats.over1yAmt)}</div>
-          <div className="mt-1 text-xs text-rose-100 tabular-nums">
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.over1yAmt} format="compact" prefix="฿" />
+          </div>
+          <div className="mt-1 text-xs text-slate-300 tabular-nums">
             {formatInt(stats.over1yCount)} ราย
           </div>
         </div>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-teal-600 to-emerald-600 shadow-md">
-          <div className="flex items-center justify-between text-teal-100 text-xs font-semibold">
+        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-purple-900 to-purple-700 shadow-md">
+          <div className="flex items-center justify-between text-purple-200 text-xs font-semibold">
             <span>เฉลี่ยยอดค้างต่อราย</span>
             <Users className="w-4 h-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold tabular-nums">
-            ฿{formatTHB(stats.totalAmt / (filtered.length || 1), 0)}
+          <div className="mt-2 text-2xl font-extrabold">
+            <AnimatedNumber value={stats.totalAmt / (filtered.length || 1)} format="thb" prefix="฿" decimals={0} />
           </div>
-          <div className="mt-1 text-xs text-teal-100 tabular-nums">
+          <div className="mt-1 text-xs text-purple-200 tabular-nums">
             เฉลี่ย {(stats.totalBills / (filtered.length || 1)).toFixed(1)} บิล/ราย
           </div>
         </div>
@@ -351,7 +389,7 @@ export function Zcanr030View({
         </div>
       </div>
 
-      {/* CUSTOMER-LEVEL TABLE */}
+      {/* SORTABLE CUSTOMER-LEVEL TABLE */}
       <div className="glass-card rounded-3xl overflow-hidden">
         <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100">
           <div className="relative flex-1 max-w-md">
@@ -363,18 +401,18 @@ export function Zcanr030View({
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="ค้นหา CA, ชื่อ-สกุล, สายจดหน่วย, กฟฟ..."
+              placeholder="ค้นหา CA, ชื่อ-สกุล, สายจดหน่วย, สาขา กฟฟ..."
               className="w-full rounded-full bg-slate-50 border border-slate-200 pl-9 pr-4 py-2 text-xs focus:bg-white focus:outline-none focus:border-violet-500"
             />
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-slate-500 tabular-nums">
-              พบ <strong>{formatInt(filtered.length)}</strong> ราย (เรียงจากยอดค้างสูงสุด)
+              พบ <strong>{formatInt(filtered.length)}</strong> ราย (คลิกหัวตารางเพื่อเรียงลำดับ)
             </span>
             <button
               type="button"
               onClick={handleExport}
-              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               ส่งออก Excel
@@ -386,120 +424,141 @@ export function Zcanr030View({
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-[#1E293B] text-white">
-                <th className="py-3 px-3 text-left font-semibold">กฟฟ. / สาย</th>
-                <th className="py-3 px-3 text-left font-semibold">CA / ชื่อผู้ใช้ไฟฟ้า</th>
-                <th className="py-3 px-3 text-left font-semibold">คลาสบัญชี</th>
-                <th className="py-3 px-3 text-center font-semibold">จำนวนบิล</th>
-                <th className="py-3 px-3 text-right font-semibold">ยอดค้างชำระ (฿)</th>
-                <th className="py-3 px-3 text-center font-semibold">อายุหนี้สูงสุด</th>
-                <th className="py-3 px-3 text-center font-semibold">หมายเหตุ</th>
+                <th className="py-3 px-3 text-left font-semibold">
+                  <button type="button" onClick={() => toggleSort('officeName')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    สาขา กฟฟ. <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-3 px-3 text-left font-semibold">
+                  <button type="button" onClick={() => toggleSort('customerName')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    CA / ชื่อผู้ใช้ไฟฟ้า <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-3 px-3 text-left font-semibold">ประเภทผู้ใช้ไฟ</th>
+                <th className="py-3 px-3 text-center font-semibold">
+                  <button type="button" onClick={() => toggleSort('billCount')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    บิล <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-3 px-3 text-right font-semibold">
+                  <button type="button" onClick={() => toggleSort('overdueAmount')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    ยอดค้างชำระ (฿) <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-3 px-3 text-center font-semibold">
+                  <button type="button" onClick={() => toggleSort('maxDaysOverdue')} className="inline-flex items-center gap-1 hover:text-violet-300 cursor-pointer">
+                    อายุหนี้สูงสุด <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-3 px-3 text-center font-semibold">ล็อค X / ผ่อนชำระพ่วง</th>
                 <th className="py-3 px-3 text-left font-semibold">ผลการติดตามล่าสุด</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/70 bg-white/80">
-              {paged.map((c) => (
-                <tr key={c.ca} className="hover:bg-violet-50/50 transition-colors">
-                  <td className="py-2.5 px-3 whitespace-nowrap">
-                    <div className="font-semibold text-slate-800">{c.officeName}</div>
-                    <div className="text-[10px] text-slate-400 font-mono">{c.route || c.officeCode}</div>
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <div className="font-semibold text-slate-900">{c.customerName}</div>
-                    <div className="text-[10px] text-slate-500 font-mono">CA: {c.ca} • อัตรา {c.rateType}</div>
-                  </td>
-                  <td className="py-2.5 px-3 whitespace-nowrap">
-                    <span
-                      className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        c.acctClass.includes('ราชการ')
-                          ? 'bg-sky-100 text-sky-800'
-                          : c.acctClass.includes('รายใหญ่')
-                            ? 'bg-violet-100 text-violet-800'
-                            : 'bg-slate-100 text-slate-700'
-                      }`}
-                    >
-                      {c.acctClass}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3 text-center tabular-nums font-semibold text-slate-700">
-                    {c.billCount}
-                  </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">
-                    {formatTHB(c.overdueAmount)}
-                  </td>
-                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                    <span
-                      className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        c.maxDaysOverdue > 365
-                          ? 'bg-rose-100 text-rose-700'
-                          : c.maxDaysOverdue > 90
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-blue-100 text-blue-700'
-                      }`}
-                    >
-                      {formatInt(c.maxDaysOverdue)} วัน ({c.agingBucket})
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3 text-center whitespace-nowrap space-x-1">
-                    {c.dunningLocked && (
-                      <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-slate-800 text-white text-[10px] font-semibold">
-                        <Lock className="w-2.5 h-2.5" /> ล็อค
+              {paged.map((c) => {
+                const linkedPlan = planByCa.get(c.ca);
+                return (
+                  <tr key={c.ca} className="hover:bg-violet-50/50 transition-colors">
+                    <td className="py-2.5 px-3 whitespace-nowrap">
+                      <div className="font-semibold text-slate-800">{c.officeName}</div>
+                      <div className="text-[10px] text-slate-400 font-mono">{c.route || c.officeCode}</div>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold text-slate-900">{c.customerName}</div>
+                      <div className="text-[10px] text-slate-500 font-mono">CA: {c.ca} • อัตรา {c.rateType}</div>
+                    </td>
+                    <td className="py-2.5 px-3 whitespace-nowrap">
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          getCustomerGroup3(c.acctClass) === 'gov_state'
+                            ? 'bg-violet-100 text-violet-900'
+                            : getCustomerGroup3(c.acctClass) === 'priv_large'
+                              ? 'bg-indigo-100 text-indigo-900'
+                              : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {c.acctClass}
                       </span>
-                    )}
-                    {c.hasInstallment && (
-                      <span className="inline-flex px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-semibold">
-                        ผ่อนชำระ
+                    </td>
+                    <td className="py-2.5 px-3 text-center tabular-nums font-semibold text-slate-700">
+                      {c.billCount}
+                    </td>
+                    <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">
+                      {formatTHB(c.overdueAmount)}
+                    </td>
+                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          c.maxDaysOverdue > 365
+                            ? 'bg-rose-100 text-rose-700'
+                            : c.maxDaysOverdue > 90
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {formatInt(c.maxDaysOverdue)} วัน ({c.agingBucket})
                       </span>
-                    )}
-                    {!c.dunningLocked && !c.hasInstallment && <span className="text-slate-300">-</span>}
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <FollowupCellButton
-                      latestNote={latestNoteMap.get(`R030:${c.ca}`)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenFollowup({
-                          recordKey: `R030:${c.ca}`,
-                          reportType: 'ZCANR030',
-                          category: 'electricity',
-                          ca: c.ca,
-                          customerName: c.customerName,
-                          officeCode: c.officeCode,
-                          officeName: c.officeName,
-                          amount: c.overdueAmount,
-                          subLabel: c.acctClass,
-                        });
-                      }}
-                    />
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="py-2.5 px-3 text-center whitespace-nowrap space-y-1">
+                      {c.dunningLocked && (
+                        <div>
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-slate-800 text-white text-[10px] font-semibold">
+                            <Lock className="w-2.5 h-2.5" /> ล็อค X
+                          </span>
+                        </div>
+                      )}
+                      {linkedPlan ? (
+                        <div
+                          className="inline-flex flex-col px-2 py-0.5 rounded-lg bg-violet-50 border border-violet-200 text-violet-900 text-[10px]"
+                          title={`แผนผ่อน ${linkedPlan.planDoc} คงเหลือ ฿${formatTHB(linkedPlan.remainingAmount)}`}
+                        >
+                          <span className="font-semibold">ผ่อน: {linkedPlan.planDoc}</span>
+                          <span className="tabular-nums text-violet-700">
+                            ค้าง {linkedPlan.totalUnpaidCount} งวด (฿{formatCompactTHB(linkedPlan.remainingAmount)})
+                          </span>
+                        </div>
+                      ) : c.hasInstallment ? (
+                        <span className="inline-flex px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-semibold">
+                          มีแผนผ่อน
+                        </span>
+                      ) : !c.dunningLocked ? (
+                        <span className="text-slate-300">-</span>
+                      ) : null}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <FollowupCellButton
+                        latestNote={latestNoteMap.get(`R030:${c.ca}`)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenFollowup({
+                            recordKey: `R030:${c.ca}`,
+                            reportType: 'ZCANR030',
+                            category: 'electricity',
+                            ca: c.ca,
+                            customerName: c.customerName,
+                            officeCode: c.officeCode,
+                            officeName: c.officeName,
+                            amount: c.overdueAmount,
+                            subLabel: c.acctClass,
+                          });
+                        }}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
 
-        <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-          <span className="tabular-nums">
-            หน้า {page} จาก {totalPages} (แสดง {paged.length} จาก {formatInt(filtered.length)} ราย)
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1.5 rounded-full border border-slate-200 bg-white disabled:opacity-40 cursor-pointer"
-            >
-              ก่อนหน้า
-            </button>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-3 py-1.5 rounded-full border border-slate-200 bg-white disabled:opacity-40 cursor-pointer"
-            >
-              ถัดไป
-            </button>
-          </div>
-        </div>
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          showingCount={paged.length}
+          totalCount={filtered.length}
+          unitLabel="ราย"
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

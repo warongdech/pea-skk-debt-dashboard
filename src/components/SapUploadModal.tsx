@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { CheckCircle2, FileSpreadsheet, GitCompareArrows, Upload, UploadCloud, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  FileSpreadsheet,
+  GitCompareArrows,
+  Loader2,
+  Upload,
+  UploadCloud,
+  X,
+} from 'lucide-react';
 import type { DebtStore } from '../types/debt';
 import { parseUploadedSapRound } from '../utils/sapParser';
 import { pushStoreToAppsScript, type GoogleSheetConfig } from '../utils/googleSheets';
@@ -21,6 +29,7 @@ export function SapUploadModal({
 }: SapUploadModalProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [processing, setProcessing] = useState(false);
+  const [progressPct, setProgressPct] = useState(0);
   const [progressText, setProgressText] = useState('');
   const [rotatePrevious, setRotatePrevious] = useState(true);
   const [syncToSheet, setSyncToSheet] = useState(
@@ -36,15 +45,28 @@ export function SapUploadModal({
     setFiles(Array.from(fileList));
     setResultLog([]);
     setErrorMsg('');
+    setProgressPct(0);
   };
 
   const handleImport = async () => {
     if (files.length === 0) return;
     setProcessing(true);
     setErrorMsg('');
-    setProgressText('กำลังอ่านและกรองข้อมูล กฟฟ. D051–D053 จากไฟล์ SAP...');
+    setResultLog([]);
+    setProgressPct(5);
+    setProgressText('กำลังเตรียมอ่านและกรองข้อมูล กฟฟ. D051–D053 จากไฟล์ SAP...');
+
     try {
-      const { store: nextStore, summary } = await parseUploadedSapRound(files, store, rotatePrevious);
+      const { store: nextStore, summary } = await parseUploadedSapRound(
+        files,
+        store,
+        rotatePrevious,
+        (pct, msg) => {
+          setProgressPct(pct);
+          setProgressText(msg);
+        }
+      );
+
       onStoreUpdated(nextStore, `อัปเดตรอบใหม่ (${files.length} ไฟล์)`);
       const logs = [...summary];
       if (rotatePrevious) {
@@ -52,13 +74,17 @@ export function SapUploadModal({
       }
 
       if (syncToSheet && sheetConfig.appsScriptUrl.trim()) {
+        setProgressPct(92);
         await pushStoreToAppsScript(sheetConfig.appsScriptUrl, nextStore, (msg) => setProgressText(msg));
         logs.push('ซิงค์ข้อมูลรอบใหม่ขึ้น Google Sheets เรียบร้อยแล้ว');
       }
-      setProgressText('');
+
+      setProgressPct(100);
+      setProgressText('ประมวลผลและอัปเดตข้อมูลบนแดชบอร์ดเสร็จสมบูรณ์แล้ว!');
       setResultLog(logs);
       setFiles([]);
     } catch (err) {
+      setProgressPct(0);
       setProgressText('');
       setErrorMsg(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการอ่านไฟล์ Excel');
     } finally {
@@ -71,7 +97,7 @@ export function SapUploadModal({
       <div className="w-full max-w-xl rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-fade-up">
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Upload className="w-5 h-5 text-violet-400" />
+            <Upload className="w-5 h-5 text-violet-300" />
             <div>
               <h2 className="text-base font-bold">อัปเดตรอบข้อมูลใหม่จากไฟล์ SAP (.xlsx)</h2>
               <p className="text-[11px] text-slate-300">
@@ -79,19 +105,31 @@ export function SapUploadModal({
               </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-full hover:bg-white/15 cursor-pointer">
+          <button
+            type="button"
+            disabled={processing}
+            onClick={onClose}
+            className="p-1.5 rounded-full hover:bg-white/15 disabled:opacity-40 cursor-pointer"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="p-6 space-y-4 text-xs">
           <label className="block border-2 border-dashed border-violet-300 hover:border-violet-500 rounded-2xl p-6 text-center bg-violet-50/40 transition-colors cursor-pointer">
-            <FileSpreadsheet className="w-9 h-9 text-violet-600 mx-auto mb-2" />
+            <FileSpreadsheet className="w-9 h-9 text-violet-700 mx-auto mb-2" />
             <div className="font-bold text-slate-800 text-sm">คลิกเลือกไฟล์ หรือวางไฟล์ SAP (.xlsx) รอบใหม่ที่นี่</div>
             <p className="text-slate-500 mt-1">
               ระบบจะกรองเฉพาะ กฟฟ. D051, D052, D053 และยุบ ZCANR030 เป็นระดับรายบุคคลให้อัตโนมัติ
             </p>
-            <input type="file" accept=".xlsx,.xls" multiple onChange={(e) => handleFilePick(e.target.files)} className="hidden" />
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              multiple
+              disabled={processing}
+              onChange={(e) => handleFilePick(e.target.files)}
+              className="hidden"
+            />
           </label>
 
           {files.length > 0 && (
@@ -111,11 +149,12 @@ export function SapUploadModal({
               <input
                 type="checkbox"
                 checked={rotatePrevious}
+                disabled={processing}
                 onChange={(e) => setRotatePrevious(e.target.checked)}
-                className="rounded border-slate-300 text-violet-600"
+                className="rounded border-slate-300 text-violet-700"
               />
               <span className="inline-flex items-center gap-1 font-medium">
-                <GitCompareArrows className="w-3.5 h-3.5 text-violet-600" />
+                <GitCompareArrows className="w-3.5 h-3.5 text-violet-700" />
                 เก็บข้อมูลรอบปัจจุบันไว้เป็น "รอบก่อนหน้า (PREV)" เพื่อเปรียบเทียบรายเข้าใหม่/ปิดจบ
               </span>
             </label>
@@ -125,20 +164,37 @@ export function SapUploadModal({
                 <input
                   type="checkbox"
                   checked={syncToSheet}
+                  disabled={processing}
                   onChange={(e) => setSyncToSheet(e.target.checked)}
-                  className="rounded border-slate-300 text-violet-600"
+                  className="rounded border-slate-300 text-violet-700"
                 />
                 <span className="inline-flex items-center gap-1 font-medium">
-                  <UploadCloud className="w-3.5 h-3.5 text-teal-600" />
+                  <UploadCloud className="w-3.5 h-3.5 text-teal-700" />
                   ส่งข้อมูลรอบใหม่ขึ้น Google Sheets อัตโนมัติ (แบบแบ่งชุดไม่ Timeout)
                 </span>
               </label>
             )}
           </div>
 
-          {progressText && (
-            <div className="rounded-xl bg-violet-50 border border-violet-200 text-violet-800 p-3 font-medium">
-              {progressText}
+          {/* Live Progress Bar */}
+          {processing && (
+            <div className="rounded-2xl bg-violet-50 border border-violet-200 p-4 space-y-2">
+              <div className="flex items-center justify-between text-violet-900 font-semibold">
+                <span className="inline-flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-violet-700" />
+                  {progressText || 'กำลังประมวลผล...'}
+                </span>
+                <span className="tabular-nums font-bold">{progressPct}%</span>
+              </div>
+              <div className="h-2.5 w-full rounded-full bg-violet-200/70 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-violet-700 to-indigo-600 transition-all duration-300"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-violet-700/80">
+                * ไฟล์ ZCANR030 ขนาด ~20 MB อาจใช้เวลาประมาณ 15–25 วินาที กรุณารอสักครู่
+              </p>
             </div>
           )}
 
@@ -148,14 +204,19 @@ export function SapUploadModal({
             </div>
           )}
 
-          {resultLog.length > 0 && (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 space-y-1">
-              {resultLog.map((line, i) => (
-                <div key={i} className="flex items-center gap-1.5 font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>{line}</span>
-                </div>
-              ))}
+          {!processing && resultLog.length > 0 && (
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 p-4 space-y-2">
+              <div className="flex items-center gap-2 font-bold text-sm text-emerald-800">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                อัปเดตข้อมูลสำเร็จเรียบร้อยแล้ว!
+              </div>
+              <div className="space-y-1 pl-7">
+                {resultLog.map((line, i) => (
+                  <div key={i} className="text-xs text-emerald-800">
+                    • {line}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -163,18 +224,19 @@ export function SapUploadModal({
         <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
           <button
             type="button"
+            disabled={processing}
             onClick={onClose}
-            className="rounded-full px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 cursor-pointer"
+            className="rounded-full px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 disabled:opacity-40 cursor-pointer"
           >
-            ปิด
+            {resultLog.length > 0 ? 'เสร็จสิ้น / ปิดหน้าต่าง' : 'ปิด'}
           </button>
           <button
             type="button"
             disabled={files.length === 0 || processing}
             onClick={handleImport}
-            className="rounded-full bg-gradient-to-r from-violet-700 to-purple-600 text-white px-5 py-2 text-xs font-semibold shadow-sm disabled:opacity-40 cursor-pointer"
+            className="rounded-full bg-gradient-to-r from-violet-800 to-purple-700 text-white px-5 py-2 text-xs font-semibold shadow-sm disabled:opacity-40 cursor-pointer"
           >
-            {processing ? 'กำลังประมวลผล...' : 'อัปเดตรอบข้อมูลทันที'}
+            {processing ? `กำลังประมวลผล (${progressPct}%)...` : 'อัปเดตรอบข้อมูลทันที'}
           </button>
         </div>
       </div>

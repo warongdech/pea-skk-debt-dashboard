@@ -2,6 +2,9 @@ import type { EmployeeSession } from '../types/followup';
 
 const SESSION_KEY = 'pea_skk_employee_session_v2';
 
+/** Allowed admin employee IDs for Google Sheets & System Settings */
+export const ADMIN_EMPLOYEE_IDS = new Set(['495199']);
+
 /**
  * Role/permission check: passing SSO authentication does NOT automatically grant
  * all menus or administrative actions — the target app enforces its own permissions.
@@ -12,8 +15,8 @@ export function hasPermission(
 ): boolean {
   if (!session) return false;
   if (permission === 'write_followup') return true;
-  // Admin permissions can be scoped to specific authorized employee IDs if needed
-  return Boolean(session.employeeId);
+  if (permission === 'admin_sync') return ADMIN_EMPLOYEE_IDS.has(session.employeeId.trim());
+  return false;
 }
 
 export function loadEmployeeSession(): EmployeeSession | null {

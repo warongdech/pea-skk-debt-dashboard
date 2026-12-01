@@ -377,7 +377,8 @@ export function parseZcair019Rows(rows: unknown[][]): Zcair019Record[] {
 export async function parseUploadedSapRound(
   files: File[],
   existingStore: DebtStore,
-  rotatePrevious: boolean
+  rotatePrevious: boolean,
+  onProgress?: (percent: number, message: string) => void
 ): Promise<{ store: DebtStore; summary: string[] }> {
   const cur = existingStore.current;
   let nextR030Sum = cur.zcanr030Summary;
@@ -393,8 +394,18 @@ export async function parseUploadedSapRound(
 
   const summary: string[] = [];
   const today = new Date();
+  const totalFiles = files.length;
 
-  for (const file of files) {
+  for (let idx = 0; idx < totalFiles; idx++) {
+    const file = files[idx];
+    const basePct = Math.round((idx / totalFiles) * 85);
+    onProgress?.(
+      Math.max(5, basePct),
+      `กำลังอ่านไฟล์ (${idx + 1}/${totalFiles}): ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)...`
+    );
+    // Yield to browser so progress bar repaints smoothly before heavy XLSX parse
+    await new Promise((r) => setTimeout(r, 40));
+
     const buf = await file.arrayBuffer();
     const wb = XLSX.read(buf, { type: 'array' });
     const ws = wb.Sheets[wb.SheetNames[0]];
@@ -422,6 +433,8 @@ export async function parseUploadedSapRound(
     } else {
       summary.push(`ไม่รู้จักรูปแบบไฟล์: ${file.name}`);
     }
+    onProgress?.(Math.round(((idx + 1) / totalFiles) * 90), `ประมวลผล ${file.name} เสร็จแล้ว`);
+    await new Promise((r) => setTimeout(r, 25));
   }
 
   const nextSnapshot: DebtSnapshot = {
