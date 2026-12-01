@@ -13,7 +13,7 @@ import type {
 import { OFFICE_MAP } from '../types/debt';
 import { getAgingBucket, isElectricityInstallment } from './sapParser';
 
-const STORAGE_KEY = 'pea_skk_gsheet_config_v2';
+const STORAGE_KEY = 'pea_skk_gsheet_config_v3';
 
 export interface GoogleSheetConfig {
   mode: 'sheet_id' | 'apps_script';
@@ -22,14 +22,31 @@ export interface GoogleSheetConfig {
   autoSync: boolean;
 }
 
+export const DEFAULT_SHEET_CONFIG: GoogleSheetConfig = {
+  mode: 'apps_script',
+  sheetUrlOrId:
+    'https://docs.google.com/spreadsheets/d/1JAqRzWmkJt7lq4r1SjOITqUjmQ8sm2GNjDqTMOx6OCs/edit?usp=sharing',
+  appsScriptUrl:
+    'https://script.google.com/macros/s/AKfycbwAMniw_G4j2DSTxR8mvw2TALYdi4tPtWxtZ412TzmaUBQZQwXruCRLiVCj3KhgFsQB/exec',
+  autoSync: true,
+};
+
 export function loadSheetConfig(): GoogleSheetConfig {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<GoogleSheetConfig>;
+      return {
+        ...DEFAULT_SHEET_CONFIG,
+        ...parsed,
+        sheetUrlOrId: parsed.sheetUrlOrId || DEFAULT_SHEET_CONFIG.sheetUrlOrId,
+        appsScriptUrl: parsed.appsScriptUrl || DEFAULT_SHEET_CONFIG.appsScriptUrl,
+      };
+    }
   } catch {
     // ignore
   }
-  return { mode: 'sheet_id', sheetUrlOrId: '', appsScriptUrl: '', autoSync: true };
+  return { ...DEFAULT_SHEET_CONFIG };
 }
 
 export function saveSheetConfig(config: GoogleSheetConfig) {
