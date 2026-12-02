@@ -47,6 +47,25 @@ interface ElectricityDashboardProps {
 
 type SubView = 'overview' | 'zcanr030' | 'zcair019' | 'zcajr001';
 
+function DueProportionBar({ dueAmt, billedAmt }: { dueAmt: number; billedAmt: number }) {
+  if (billedAmt <= 0) return null;
+  const clampedDue = Math.min(billedAmt, dueAmt);
+  const duePct = (clampedDue / billedAmt) * 100;
+  const notDuePct = 100 - duePct;
+  return (
+    <div className="mt-2.5 space-y-1">
+      <div className="flex items-center justify-between text-[10px] text-slate-500 tabular-nums">
+        <span>ครบกำหนด <strong className="text-rose-700">{duePct.toFixed(0)}%</strong></span>
+        <span>ยังไม่ครบ <strong className="text-emerald-700">{notDuePct.toFixed(0)}%</strong></span>
+      </div>
+      <div className="h-1.5 w-full rounded-full bg-emerald-100 overflow-hidden flex">
+        <div className="h-full bg-rose-500" style={{ width: `${duePct}%` }} />
+        <div className="h-full bg-emerald-500" style={{ width: `${notDuePct}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export function ElectricityDashboard({
   store,
   selectedMainOffice,
@@ -115,6 +134,11 @@ export function ElectricityDashboard({
     const govAmt = govOnly.reduce((s, r) => s + r.overdueAmount, 0);
     const stateEntAmt = stateEnt.reduce((s, r) => s + r.overdueAmount, 0);
 
+    const privSmallBilled = r030Sum.filter((r) => r.acctClass === 'เอกชน - รายย่อย').reduce((s, r) => s + r.amount, 0);
+    const privLargeBilled = r030Sum.filter((r) => r.acctClass === 'เอกชน - รายใหญ่').reduce((s, r) => s + r.amount, 0);
+    const govBilled = r030Sum.filter((r) => r.acctClass.includes('ราชการ')).reduce((s, r) => s + r.amount, 0);
+    const stateEntBilled = r030Sum.filter((r) => r.acctClass.includes('รัฐวิสาหกิจ')).reduce((s, r) => s + r.amount, 0);
+
     const over1y = r030.filter((r) => r.maxDaysOverdue > 365);
     const over1yAmt = over1y.reduce((s, r) => s + r.overdueAmount, 0);
 
@@ -139,12 +163,16 @@ export function ElectricityDashboard({
       adjustedAmt,
       privSmallAmt,
       privSmallCount: privSmall.length,
+      privSmallBilled,
       privLargeAmt,
       privLargeCount: privLarge.length,
+      privLargeBilled,
       govAmt,
       govCount: govOnly.length,
+      govBilled,
       stateEntAmt,
       stateEntCount: stateEnt.length,
+      stateEntBilled,
       over1yCount: over1y.length,
       over1yAmt,
       i19Count: i19.length,
@@ -434,42 +462,6 @@ export function ElectricityDashboard({
                 </strong>
               </span>
             </div>
-
-            {metrics.allBilledAmt > 0 && (() => {
-              const dueAmt = Math.min(metrics.allBilledAmt, metrics.overdueAmt + metrics.post121Amt);
-              const notDueAmt = Math.max(0, metrics.allBilledAmt - dueAmt);
-              const duePct = (dueAmt / metrics.allBilledAmt) * 100;
-              const notDuePct = 100 - duePct;
-              return (
-                <div className="pt-2.5 mt-2 border-t border-slate-200/70 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-slate-600">
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-rose-600" />
-                      ครบกำหนด (ค้างชำระ){' '}
-                      <strong className="text-slate-900 tabular-nums">{duePct.toFixed(1)}%</strong>
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      ยังไม่ครบกำหนด{' '}
-                      <strong className="text-slate-900 tabular-nums">{notDuePct.toFixed(1)}%</strong>
-                      <span className="text-slate-400 tabular-nums">(฿{formatCompactTHB(notDueAmt)})</span>
-                    </span>
-                  </div>
-                  <div className="h-2 w-full rounded-full bg-emerald-100 overflow-hidden flex">
-                    <div
-                      className="h-full bg-rose-600 transition-all duration-500"
-                      style={{ width: `${duePct}%` }}
-                      title={`ครบกำหนด ฿${formatCompactTHB(dueAmt)}`}
-                    />
-                    <div
-                      className="h-full bg-emerald-500 transition-all duration-500"
-                      style={{ width: `${notDuePct}%` }}
-                      title={`ยังไม่ครบกำหนด ฿${formatCompactTHB(notDueAmt)}`}
-                    />
-                  </div>
-                </div>
-              );
-            })()}
           </div>
         </div>
       </section>
@@ -499,6 +491,7 @@ export function ElectricityDashboard({
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
               {formatInt(metrics.privSmallCount)} ราย ({formatPct(metrics.privSmallAmt, metrics.overdueAmt)})
             </p>
+            <DueProportionBar dueAmt={metrics.privSmallAmt} billedAmt={metrics.privSmallBilled} />
           </div>
           <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-violet-800">
             <span>เจาะลึกรายชื่อ CA</span>
@@ -529,6 +522,7 @@ export function ElectricityDashboard({
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
               {formatInt(metrics.privLargeCount)} ราย ({formatPct(metrics.privLargeAmt, metrics.overdueAmt)})
             </p>
+            <DueProportionBar dueAmt={metrics.privLargeAmt} billedAmt={metrics.privLargeBilled} />
           </div>
           <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-indigo-800">
             <span>ตรวจสอบผู้ใช้ไฟรายใหญ่</span>
@@ -559,6 +553,7 @@ export function ElectricityDashboard({
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
               {formatInt(metrics.govCount)} ราย ({formatPct(metrics.govAmt, metrics.overdueAmt)})
             </p>
+            <DueProportionBar dueAmt={metrics.govAmt} billedAmt={metrics.govBilled} />
           </div>
           <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-slate-800">
             <span>ติดตามหน่วยงานราชการ</span>
@@ -589,6 +584,7 @@ export function ElectricityDashboard({
             <p className="card-muted mt-1 text-xs text-slate-500 tabular-nums">
               {formatInt(metrics.stateEntCount)} ราย ({formatPct(metrics.stateEntAmt, metrics.overdueAmt)})
             </p>
+            <DueProportionBar dueAmt={metrics.stateEntAmt} billedAmt={metrics.stateEntBilled} />
           </div>
           <div className="mt-4 card-link flex items-center justify-between text-xs font-bold text-purple-800">
             <span>ติดตามรัฐวิสาหกิจ</span>
