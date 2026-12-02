@@ -411,20 +411,27 @@ export function parseZcair019Rows(rows: unknown[][]): Zcair019Record[] {
 }
 
 function extractSapReportDate(rows: unknown[][]): Date | null {
-  for (let i = 0; i < Math.min(20, rows.length); i++) {
+  const headIndices = Array.from({ length: Math.min(20, rows.length) }, (_, idx) => idx);
+  const tailStart = Math.max(20, rows.length - 25);
+  const tailIndices = Array.from({ length: Math.max(0, rows.length - tailStart) }, (_, idx) => tailStart + idx);
+  const indicesToCheck = [...headIndices, ...tailIndices];
+
+  for (const i of indicesToCheck) {
     const row = rows[i] || [];
     const line = row.map((c) => String(c || '')).join(' ');
     const m =
       line.match(/วันที่หลัก\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/) ||
       line.match(/ประจำวันที่\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/) ||
       line.match(/ณ\s*วันที่\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/) ||
+      line.match(/วันที่พิมพ์\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/) ||
+      line.match(/วันที่\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/) ||
       line.match(/Key\s*Date\s*[:：]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i);
     if (m) {
       const parsed = parseDate(m[1]);
       if (parsed) return parsed;
     }
     // Fallback: if a cell contains the label and an adjacent cell has an Excel date serial
-    if (/วันที่หลัก|ประจำวันที่|ณ\s*วันที่/.test(line)) {
+    if (/วันที่หลัก|ประจำวันที่|ณ\s*วันที่|วันที่พิมพ์/.test(line)) {
       for (const cell of row) {
         if (typeof cell === 'number' && cell > 25000) {
           const parsed = parseDate(cell);
