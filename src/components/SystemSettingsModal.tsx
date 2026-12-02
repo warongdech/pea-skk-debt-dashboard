@@ -250,10 +250,10 @@ export function SystemSettingsModal({
                 </div>
 
                 <div className="space-y-2.5">
-                  <div className="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
+                  <div className="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-hidden">
+                    <div className="min-w-0 flex-1">
                       <div className="font-bold text-slate-800">1. Google Sheets Database</div>
-                      <div className="text-[11px] text-slate-500 font-mono truncate max-w-md">
+                      <div className="text-[11px] text-slate-500 font-mono truncate">
                         {sheetWebUrl || 'ยังไม่ได้ผูก Google Sheet URL'}
                       </div>
                     </div>
@@ -280,10 +280,10 @@ export function SystemSettingsModal({
                     )}
                   </div>
 
-                  <div className="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
+                  <div className="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-hidden">
+                    <div className="min-w-0 flex-1">
                       <div className="font-bold text-slate-800">2. Google Apps Script Web App Endpoint</div>
-                      <div className="text-[11px] text-slate-500 font-mono truncate max-w-md">
+                      <div className="text-[11px] text-slate-500 font-mono truncate">
                         {sheetConfig.appsScriptUrl || 'ยังไม่ได้ตั้งค่า Apps Script URL'}
                       </div>
                     </div>
@@ -299,10 +299,10 @@ export function SystemSettingsModal({
                     )}
                   </div>
 
-                  <div className="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
+                  <div className="rounded-xl bg-white border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-hidden">
+                    <div className="min-w-0 flex-1">
                       <div className="font-bold text-slate-800">3. Static Snapshot JSON (ข้อมูลตั้งต้นในเว็บ)</div>
-                      <div className="text-[11px] text-slate-500 font-mono">/data/debt-data.json</div>
+                      <div className="text-[11px] text-slate-500 font-mono truncate">/data/debt-data.json</div>
                     </div>
                     <a
                       href="/data/debt-data.json"
