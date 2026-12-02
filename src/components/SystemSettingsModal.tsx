@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import {
+  AlertTriangle,
   Cloud,
   Database,
   ExternalLink,
+  Loader2,
   Plus,
+  RotateCcw,
   Settings,
   Shield,
   Trash2,
@@ -17,7 +20,9 @@ import {
   type RoleAssignment,
   type UserRole,
 } from '../utils/authService';
-import { extractSpreadsheetId, type GoogleSheetConfig } from '../utils/googleSheets';
+import { extractSpreadsheetId, pushStoreToAppsScript, type GoogleSheetConfig } from '../utils/googleSheets';
+import { clearCachedDebtStore } from '../utils/localCache';
+import type { DebtStore } from '../types/debt';
 
 interface SystemSettingsModalProps {
   open: boolean;
@@ -26,6 +31,7 @@ interface SystemSettingsModalProps {
   sheetConfig: GoogleSheetConfig;
   onOpenSheetConfig: () => void;
   onRolesChanged: () => void;
+  onDataReset?: (emptyStore: DebtStore) => void;
 }
 
 export function SystemSettingsModal({
@@ -35,12 +41,17 @@ export function SystemSettingsModal({
   sheetConfig,
   onOpenSheetConfig,
   onRolesChanged,
+  onDataReset,
 }: SystemSettingsModalProps) {
   const [tab, setTab] = useState<'roles' | 'database'>('roles');
   const [roles, setRoles] = useState<RoleAssignment[]>(() => loadRoleAssignments());
   const [newEmpId, setNewEmpId] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('admin');
   const [newNote, setNewNote] = useState('');
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetText, setResetText] = useState('');
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState('');
 
   if (!open) return null;
 
@@ -304,6 +315,102 @@ export function SystemSettingsModal({
                   </div>
                 </div>
               </div>
+
+              {currentUserRole === 'super_admin' && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="font-bold text-rose-900 flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-rose-600" />
+                        ล้างข้อมูลทั้งหมดเพื่อเริ่มต้นใช้งาน (Reset Database)
+                      </div>
+                      <p className="text-[11px] text-rose-800 mt-1">
+                        ล้างข้อมูลหนี้, ประวัติ HISTORY และแคชในเครื่องทั้งหมด (ไม่กระทบสิทธิ์พนักงานและการตั้งค่าเชื่อมต่อ Google Sheets)
+                      </p>
+                    </div>
+                    {!resetConfirmOpen && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetConfirmOpen(true);
+                          setResetText('');
+                          setResetError('');
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 font-semibold cursor-pointer shrink-0"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" /> ล้างข้อมูลทั้งหมด
+                      </button>
+                    )}
+                  </div>
+
+                  {resetConfirmOpen && (
+                    <div className="rounded-xl bg-white border border-rose-200 p-3.5 space-y-3">
+                      <p className="text-[11px] font-semibold text-rose-800">
+                        พิมพ์คำว่า <span className="font-mono font-bold bg-rose-100 px-1.5 py-0.5 rounded">RESET</span> เพื่อยืนยันการล้างข้อมูลทั้งหมด:
+                      </p>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={resetText}
+                          onChange={(e) => setResetText(e.target.value)}
+                          placeholder="พิมพ์ RESET"
+                          className="flex-1 rounded-xl border border-rose-300 px-3 py-2 text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        />
+                        <button
+                          type="button"
+                          disabled={resetting || resetText.trim().toUpperCase() !== 'RESET'}
+                          onClick={async () => {
+                            setResetting(true);
+                            setResetError('');
+                            try {
+                              const emptyStore: DebtStore = {
+                                current: {
+                                  reportDate: '',
+                                  reportDateThai: 'ยังไม่มีข้อมูล',
+                                  generatedAt: new Date().toISOString(),
+                                  zcanr030Summary: [],
+                                  zcanr030Overdue: [],
+                                  zcair019: [],
+                                  zcanr054: [],
+                                  zcajr001Plans: [],
+                                },
+                                previous: null,
+                                history: [],
+                              };
+                              if (sheetConfig.mode === 'apps_script' && sheetConfig.appsScriptUrl.trim()) {
+                                await pushStoreToAppsScript(sheetConfig.appsScriptUrl, emptyStore);
+                              }
+                              await clearCachedDebtStore();
+                              onDataReset?.(emptyStore);
+                              setResetConfirmOpen(false);
+                              onClose();
+                            } catch (err) {
+                              setResetError(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการล้างข้อมูล');
+                            } finally {
+                              setResetting(false);
+                            }
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white px-4 py-2 font-semibold cursor-pointer"
+                        >
+                          {resetting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                          {resetting ? 'กำลังล้างข้อมูล...' : 'ยืนยันล้างข้อมูล'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={resetting}
+                          onClick={() => setResetConfirmOpen(false)}
+                          className="rounded-xl border border-slate-200 px-3 py-2 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        >
+                          ยกเลิก
+                        </button>
+                      </div>
+                      {resetError && (
+                        <p className="text-[11px] font-semibold text-rose-700">{resetError}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

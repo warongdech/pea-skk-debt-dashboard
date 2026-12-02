@@ -482,6 +482,14 @@ export async function pushStoreToAppsScript(
   const allR030 = store.current.zcanr030Overdue;
   const chunkSize = 2000;
   const total = allR030.length;
+  if (total === 0) {
+    await postChunk({
+      action: 'append_r030_chunk',
+      isFirst: true,
+      rows: [],
+    });
+    return;
+  }
   for (let i = 0; i < total; i += chunkSize) {
     const chunk = allR030.slice(i, i + chunkSize);
     const sent = Math.min(i + chunkSize, total);

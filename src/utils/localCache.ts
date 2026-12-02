@@ -47,3 +47,18 @@ export async function saveCachedDebtStore(data: DebtStore): Promise<void> {
     // Ignore IndexedDB quota/privacy errors
   }
 }
+
+export async function clearCachedDebtStore(): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.delete(CACHE_KEY);
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+    });
+  } catch {
+    // Ignore IndexedDB errors
+  }
+}

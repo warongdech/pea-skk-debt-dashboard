@@ -434,6 +434,42 @@ export function ElectricityDashboard({
                 </strong>
               </span>
             </div>
+
+            {metrics.allBilledAmt > 0 && (() => {
+              const dueAmt = Math.min(metrics.allBilledAmt, metrics.overdueAmt + metrics.post121Amt);
+              const notDueAmt = Math.max(0, metrics.allBilledAmt - dueAmt);
+              const duePct = (dueAmt / metrics.allBilledAmt) * 100;
+              const notDuePct = 100 - duePct;
+              return (
+                <div className="pt-2.5 mt-2 border-t border-slate-200/70 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-600">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-rose-600" />
+                      ครบกำหนด (ค้างชำระ){' '}
+                      <strong className="text-slate-900 tabular-nums">{duePct.toFixed(1)}%</strong>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      ยังไม่ครบกำหนด{' '}
+                      <strong className="text-slate-900 tabular-nums">{notDuePct.toFixed(1)}%</strong>
+                      <span className="text-slate-400 tabular-nums">(฿{formatCompactTHB(notDueAmt)})</span>
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-emerald-100 overflow-hidden flex">
+                    <div
+                      className="h-full bg-rose-600 transition-all duration-500"
+                      style={{ width: `${duePct}%` }}
+                      title={`ครบกำหนด ฿${formatCompactTHB(dueAmt)}`}
+                    />
+                    <div
+                      className="h-full bg-emerald-500 transition-all duration-500"
+                      style={{ width: `${notDuePct}%` }}
+                      title={`ยังไม่ครบกำหนด ฿${formatCompactTHB(notDueAmt)}`}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </section>
