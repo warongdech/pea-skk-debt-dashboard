@@ -24,6 +24,7 @@ import type { AgingBucket, MainOfficeCode, Zcajr001Plan, Zcanr030OverdueCustomer
 import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { FOLLOWUP_STATUSES } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
+import { MultiSelectDropdown } from './MultiSelectDropdown';
 import { formatCompactTHB, formatInt, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
@@ -82,12 +83,12 @@ export function Zcanr030View({
   latestNoteMap,
   onOpenFollowup,
 }: Zcanr030ViewProps) {
-  const [subOffice, setSubOffice] = useState('ALL');
-  const [group4, setGroup4] = useState<'ALL' | CustomerGroup4>('ALL');
+  const [subOffice, setSubOffice] = useState<string[]>([]);
+  const [group4, setGroup4] = useState<string[]>([]);
   const [accountScope, setAccountScope] = useState<'ACTIVE' | 'POST121'>('ACTIVE');
   const [billTypeFilter, setBillTypeFilter] = useState<'ALL' | 'normal' | 'adjusted'>('ALL');
   const [quickFilter, setQuickFilter] = useState<'ALL' | 'MULTI2' | 'OVER1Y' | 'HAS_INST'>('ALL');
-  const [followupFilter, setFollowupFilter] = useState<'ALL' | 'TRACKED' | 'UNTRACKED' | 'PROMISED'>('ALL');
+  const [followupFilter, setFollowupFilter] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('overdueAmount');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -95,10 +96,10 @@ export function Zcanr030View({
   const pageSize = 25;
 
   useEffect(() => {
-    if (initialPreset === 'priv_small') setGroup4('priv_small');
-    else if (initialPreset === 'priv_large') setGroup4('priv_large');
-    else if (initialPreset === 'gov') setGroup4('gov');
-    else if (initialPreset === 'state_ent') setGroup4('state_ent');
+    if (initialPreset === 'priv_small') setGroup4(['priv_small']);
+    else if (initialPreset === 'priv_large') setGroup4(['priv_large']);
+    else if (initialPreset === 'gov') setGroup4(['gov']);
+    else if (initialPreset === 'state_ent') setGroup4(['state_ent']);
     else if (initialPreset === 'post121') setAccountScope('POST121');
     else if (initialPreset === 'multi2') setQuickFilter('MULTI2');
     else if (initialPreset === 'over1y') setQuickFilter('OVER1Y');
@@ -106,7 +107,7 @@ export function Zcanr030View({
   }, [initialPreset]);
 
   useEffect(() => {
-    setSubOffice('ALL');
+    setSubOffice([]);
     setPage(1);
   }, [selectedMainOffice]);
 
@@ -142,17 +143,20 @@ export function Zcanr030View({
       if (accountScope === 'ACTIVE' && is121) return false;
       if (accountScope === 'POST121' && !is121) return false;
       if (selectedMainOffice !== 'ALL' && c.mainCode !== selectedMainOffice) return false;
-      if (subOffice !== 'ALL' && c.officeCode !== subOffice) return false;
-      if (group4 !== 'ALL' && getCustomerGroup4(c.acctClass) !== group4) return false;
+      if (subOffice.length > 0 && !subOffice.includes(c.officeCode)) return false;
+      if (group4.length > 0 && !group4.includes(getCustomerGroup4(c.acctClass))) return false;
       if (billTypeFilter === 'normal' && c.billCategory === 'adjusted') return false;
       if (billTypeFilter === 'adjusted' && c.billCategory !== 'adjusted' && c.billCategory !== 'mixed') return false;
       if (quickFilter === 'MULTI2' && c.billCount < 2) return false;
       if (quickFilter === 'OVER1Y' && c.maxDaysOverdue <= 365) return false;
       if (quickFilter === 'HAS_INST' && !c.hasInstallment && !planByCa.has(c.ca)) return false;
-      const note = latestNoteMap.get(`R030:${c.ca}`);
-      if (followupFilter === 'TRACKED' && !note) return false;
-      if (followupFilter === 'UNTRACKED' && note) return false;
-      if (followupFilter === 'PROMISED' && (!note || (note.status !== 'promised' && !note.promiseDate))) return false;
+      const note = latestNoteMap.get(`R030:${c.ca}`) ?? latestNoteMap.get(`CA:${c.ca}`);
+      if (followupFilter.length > 0) {
+        const matchTracked = followupFilter.includes('TRACKED') && Boolean(note);
+        const matchUntracked = followupFilter.includes('UNTRACKED') && !note;
+        const matchPromised = followupFilter.includes('PROMISED') && Boolean(note && (note.status === 'promised' || note.promiseDate));
+        if (!matchTracked && !matchUntracked && !matchPromised) return false;
+      }
       if (q) {
         const hay = `${c.ca} ${c.customerName} ${c.route} ${c.officeName} ${note?.note || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -219,10 +223,10 @@ export function Zcanr030View({
           'ช่วงอายุหนี้': c.agingBucket,
           'ล็อค X': c.dunningLocked ? 'ล็อค X' : '',
           'แผนผ่อนชำระพ่วง': plan ? `${plan.planDoc} (ค้าง ${plan.totalUnpaidCount} งวด / ฿${formatTHB(plan.remainingAmount)})` : '',
-          'สถานะติดตามล่าสุด': latestNoteMap.get(`R030:${c.ca}`)
-            ? FOLLOWUP_STATUSES[latestNoteMap.get(`R030:${c.ca}`)!.status]?.label
+          'สถานะติดตามล่าสุด': (latestNoteMap.get(`R030:${c.ca}`) ?? latestNoteMap.get(`CA:${c.ca}`))
+            ? FOLLOWUP_STATUSES[(latestNoteMap.get(`R030:${c.ca}`) ?? latestNoteMap.get(`CA:${c.ca}`))!.status]?.label
             : '',
-          'บันทึกติดตามล่าสุด': latestNoteMap.get(`R030:${c.ca}`)?.note || '',
+          'บันทึกติดตามล่าสุด': (latestNoteMap.get(`R030:${c.ca}`) ?? latestNoteMap.get(`CA:${c.ca}`))?.note || '',
         };
       }),
       'ZCANR030_Overdue',
@@ -255,36 +259,32 @@ export function Zcanr030View({
             <option value="D053">D053 กฟอ.พรรณานิคม (2 สาขา)</option>
           </select>
 
-          <select
-            value={subOffice}
-            onChange={(e) => {
-              setSubOffice(e.target.value);
+          <MultiSelectDropdown
+            options={officeOptions.map((o) => ({ value: o.code, label: `${o.code} ${o.name}` }))}
+            selected={subOffice}
+            onChange={(next) => {
+              setSubOffice(next);
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
-          >
-            <option value="ALL">ทุกสาขาในกลุ่ม</option>
-            {officeOptions.map((o) => (
-              <option key={o.code} value={o.code}>
-                {o.code} {o.name}
-              </option>
-            ))}
-          </select>
+            placeholder="ทุกสาขาในกลุ่ม"
+            className="min-w-[170px]"
+          />
 
-          <select
-            value={group4}
-            onChange={(e) => {
-              setGroup4(e.target.value as 'ALL' | CustomerGroup4);
+          <MultiSelectDropdown
+            options={[
+              { value: 'priv_small', label: 'เอกชนรายย่อย' },
+              { value: 'priv_large', label: 'เอกชนรายใหญ่' },
+              { value: 'gov', label: 'ราชการ' },
+              { value: 'state_ent', label: 'รัฐวิสาหกิจ' },
+            ]}
+            selected={group4}
+            onChange={(next) => {
+              setGroup4(next);
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
-          >
-            <option value="ALL">ทุกประเภท (4 กลุ่ม)</option>
-            <option value="priv_small">เอกชนรายย่อย</option>
-            <option value="priv_large">เอกชนรายใหญ่</option>
-            <option value="gov">ราชการ</option>
-            <option value="state_ent">รัฐวิสาหกิจ</option>
-          </select>
+            placeholder="ทุกประเภท (4 กลุ่ม)"
+            className="min-w-[165px]"
+          />
 
           <select
             value={billTypeFilter}
@@ -311,19 +311,20 @@ export function Zcanr030View({
             <option value="POST121">แยกดูบัญชี 121 / โอนหักแล้ว (ล็อค X)</option>
           </select>
 
-          <select
-            value={followupFilter}
-            onChange={(e) => {
-              setFollowupFilter(e.target.value as 'ALL' | 'TRACKED' | 'UNTRACKED' | 'PROMISED');
+          <MultiSelectDropdown
+            options={[
+              { value: 'TRACKED', label: 'มีบันทึกติดตามแล้ว' },
+              { value: 'UNTRACKED', label: 'ยังไม่เคยบันทึกติดตาม' },
+              { value: 'PROMISED', label: 'นัดชำระ' },
+            ]}
+            selected={followupFilter}
+            onChange={(next) => {
+              setFollowupFilter(next);
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
-          >
-            <option value="ALL">ทุกสถานะบันทึกติดตาม</option>
-            <option value="TRACKED">มีบันทึกติดตามแล้ว</option>
-            <option value="UNTRACKED">ยังไม่เคยบันทึกติดตาม</option>
-            <option value="PROMISED">นัดชำระ</option>
-          </select>
+            placeholder="ทุกสถานะบันทึกติดตาม"
+            className="min-w-[180px]"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-full">
@@ -576,7 +577,7 @@ export function Zcanr030View({
                     </td>
                     <td className="py-2.5 px-3">
                       <FollowupCellButton
-                        latestNote={latestNoteMap.get(`R030:${c.ca}`)}
+                        latestNote={latestNoteMap.get(`R030:${c.ca}`) ?? latestNoteMap.get(`CA:${c.ca}`)}
                         onClick={(e) => {
                           e.stopPropagation();
                           onOpenFollowup({

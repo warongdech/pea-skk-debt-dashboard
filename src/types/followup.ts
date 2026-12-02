@@ -4,7 +4,8 @@ export type FollowupStatus =
   | 'notice_sent'
   | 'deposit_offset'
   | 'legal'
-  | 'closed';
+  | 'closed'
+  | 'other';
 
 export interface FollowupStatusMeta {
   id: FollowupStatus;
@@ -49,6 +50,12 @@ export const FOLLOWUP_STATUSES: Record<FollowupStatus, FollowupStatusMeta> = {
     label: 'ปิดจบแล้ว',
     badgeCls: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     dotCls: 'bg-emerald-500',
+  },
+  other: {
+    id: 'other',
+    label: 'อื่น ๆ',
+    badgeCls: 'bg-slate-100 text-slate-700 border-slate-200',
+    dotCls: 'bg-slate-400',
   },
 };
 

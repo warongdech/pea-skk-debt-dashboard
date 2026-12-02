@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpDown,
+  ChevronDown,
+  ChevronRight,
   Download,
   Lock,
   Search,
@@ -24,6 +26,7 @@ import type { AgingBucket, MainOfficeCode, Zcajr001Plan, Zcanr054Item } from '..
 import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { FOLLOWUP_STATUSES } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
+import { MultiSelectDropdown } from './MultiSelectDropdown';
 import { formatCompactTHB, formatInt, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
@@ -73,15 +76,20 @@ export function Zcanr054View({
   latestNoteMap,
   onOpenFollowup,
 }: Zcanr054ViewProps) {
-  const [subOffice, setSubOffice] = useState<string>('ALL');
+  const [subOffice, setSubOffice] = useState<string[]>([]);
   const [agingFilter, setAgingFilter] = useState<'ALL' | 'OVER1Y' | 'OVER90' | 'LOCKED'>('ALL');
-  const [controlAcct, setControlAcct] = useState<string>('ALL');
-  const [followupFilter, setFollowupFilter] = useState<'ALL' | 'TRACKED' | 'UNTRACKED' | 'PROMISED'>('ALL');
+  const [controlAcct, setControlAcct] = useState<string[]>([]);
+  const [followupFilter, setFollowupFilter] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<'officeName' | 'customerName' | 'amount' | 'daysOverdue'>('amount');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [expandedCas, setExpandedCas] = useState<Record<string, boolean>>({});
   const [page, setPage] = useState(1);
   const pageSize = 25;
+
+  const toggleCaExpand = (ca: string) => {
+    setExpandedCas((prev) => ({ ...prev, [ca]: !prev[ca] }));
+  };
 
   const planByDoc = useMemo(() => {
     const m = new Map<string, Zcajr001Plan>();
@@ -105,7 +113,7 @@ export function Zcanr054View({
   }, [initialPreset]);
 
   useEffect(() => {
-    setSubOffice('ALL');
+    setSubOffice([]);
     setPage(1);
   }, [selectedMainOffice]);
 
@@ -130,15 +138,18 @@ export function Zcanr054View({
     return items
       .filter((r) => {
         if (selectedMainOffice !== 'ALL' && r.mainCode !== selectedMainOffice) return false;
-        if (subOffice !== 'ALL' && r.officeCode !== subOffice) return false;
-        if (controlAcct !== 'ALL' && r.controlAcctCode !== controlAcct) return false;
+        if (subOffice.length > 0 && !subOffice.includes(r.officeCode)) return false;
+        if (controlAcct.length > 0 && !controlAcct.includes(r.controlAcctCode)) return false;
         if (agingFilter === 'OVER1Y' && r.daysOverdue <= 365) return false;
         if (agingFilter === 'OVER90' && r.daysOverdue <= 90) return false;
         if (agingFilter === 'LOCKED' && !r.dunningLocked) return false;
-        const note = latestNoteMap.get(`N054:${r.docNo || r.id}`);
-        if (followupFilter === 'TRACKED' && !note) return false;
-        if (followupFilter === 'UNTRACKED' && note) return false;
-        if (followupFilter === 'PROMISED' && (!note || (note.status !== 'promised' && !note.promiseDate))) return false;
+        const note = latestNoteMap.get(`N054:${r.docNo || r.id}`) ?? latestNoteMap.get(`CA:${r.ca}`);
+        if (followupFilter.length > 0) {
+          const matchTracked = followupFilter.includes('TRACKED') && Boolean(note);
+          const matchUntracked = followupFilter.includes('UNTRACKED') && !note;
+          const matchPromised = followupFilter.includes('PROMISED') && Boolean(note && (note.status === 'promised' || note.promiseDate));
+          if (!matchTracked && !matchUntracked && !matchPromised) return false;
+        }
         if (q) {
           const hay = `${r.ca} ${r.customerName} ${r.docNo} ${r.invoiceNo} ${r.description} ${r.controlAcctName} ${note?.note || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -186,8 +197,47 @@ export function Zcanr054View({
     return Array.from(map.values()).sort((a, b) => b.amount - a.amount);
   }, [filtered]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const caGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        ca: string;
+        officeCode: string;
+        officeName: string;
+        customerName: string;
+        acctClass: string;
+        items: Zcanr054Item[];
+        totalAmount: number;
+        maxDaysOverdue: number;
+        hasLocked: boolean;
+      }
+    >();
+    for (const r of filtered) {
+      const existing = map.get(r.ca);
+      if (existing) {
+        existing.items.push(r);
+        existing.totalAmount += r.amount;
+        if (r.daysOverdue > existing.maxDaysOverdue) existing.maxDaysOverdue = r.daysOverdue;
+        if (r.dunningLocked) existing.hasLocked = true;
+      } else {
+        map.set(r.ca, {
+          ca: r.ca,
+          officeCode: r.officeCode,
+          officeName: r.officeName,
+          customerName: r.customerName,
+          acctClass: r.acctClass,
+          items: [r],
+          totalAmount: r.amount,
+          maxDaysOverdue: r.daysOverdue,
+          hasLocked: r.dunningLocked,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [filtered]);
+
+  const totalPages = Math.max(1, Math.ceil(caGroups.length / pageSize));
+  const pagedGroups = caGroups.slice((page - 1) * pageSize, page * pageSize);
 
   const handleExport = () => {
     exportRowsToExcel(
@@ -246,51 +296,42 @@ export function Zcanr054View({
             <option value="D053">D053 กฟอ.พรรณานิคม (2 สาขา)</option>
           </select>
 
-          <select
-            value={subOffice}
-            onChange={(e) => {
-              setSubOffice(e.target.value);
+          <MultiSelectDropdown
+            options={officeOptions.map((o) => ({ value: o.code, label: `${o.code} ${o.name}` }))}
+            selected={subOffice}
+            onChange={(next) => {
+              setSubOffice(next);
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:border-violet-500"
-          >
-            <option value="ALL">ทุกสาขาในกลุ่ม</option>
-            {officeOptions.map((o) => (
-              <option key={o.code} value={o.code}>
-                {o.code} {o.name}
-              </option>
-            ))}
-          </select>
+            placeholder="ทุกสาขาในกลุ่ม"
+            className="min-w-[170px]"
+          />
 
-          <select
-            value={controlAcct}
-            onChange={(e) => {
-              setControlAcct(e.target.value);
+          <MultiSelectDropdown
+            options={controlAccts.map(([code, name]) => ({ value: code, label: `${code} — ${name}` }))}
+            selected={controlAcct}
+            onChange={(next) => {
+              setControlAcct(next);
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 max-w-xs focus:outline-none focus:border-violet-500"
-          >
-            <option value="ALL">ทุกบัญชีคุม ({controlAccts.length} บัญชี)</option>
-            {controlAccts.map(([code, name]) => (
-              <option key={code} value={code}>
-                {code} — {name}
-              </option>
-            ))}
-          </select>
+            placeholder={`ทุกบัญชีคุม (${controlAccts.length} บัญชี)`}
+            className="min-w-[200px] max-w-xs"
+          />
 
-          <select
-            value={followupFilter}
-            onChange={(e) => {
-              setFollowupFilter(e.target.value as 'ALL' | 'TRACKED' | 'UNTRACKED' | 'PROMISED');
+          <MultiSelectDropdown
+            options={[
+              { value: 'TRACKED', label: 'มีบันทึกติดตามแล้ว' },
+              { value: 'UNTRACKED', label: 'ยังไม่เคยบันทึกติดตาม' },
+              { value: 'PROMISED', label: 'นัดชำระ' },
+            ]}
+            selected={followupFilter}
+            onChange={(next) => {
+              setFollowupFilter(next);
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
-          >
-            <option value="ALL">ทุกสถานะบันทึกติดตาม</option>
-            <option value="TRACKED">มีบันทึกติดตามแล้ว</option>
-            <option value="UNTRACKED">ยังไม่เคยบันทึกติดตาม</option>
-            <option value="PROMISED">นัดชำระ</option>
-          </select>
+            placeholder="ทุกสถานะบันทึกติดตาม"
+            className="min-w-[180px]"
+          />
         </div>
 
         {/* Segmented Pill Selector */}
@@ -497,86 +538,233 @@ export function Zcanr054View({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/70 bg-white/80">
-              {paged.map((r) => (
-                <tr key={r.id} className="hover:bg-violet-50/50 transition-colors">
-                  <td className="py-2.5 px-3 whitespace-nowrap">
-                    <div className="font-semibold text-slate-800">{r.officeName}</div>
-                    <div className="text-[10px] text-slate-400 font-mono">{r.officeCode}</div>
-                  </td>
-                  <td className="py-2.5 px-3 whitespace-nowrap">
-                    <div className="font-mono font-semibold text-slate-700">{r.ca}</div>
-                    <div className="text-[10px] text-slate-500">{r.acctClass}</div>
-                  </td>
-                  <td className="py-2.5 px-3 font-medium text-slate-900 max-w-[200px] truncate" title={r.customerName}>
-                    {r.customerName}
-                  </td>
-                  <td className="py-2.5 px-3 max-w-[180px]">
-                    <div className="font-mono text-[10px] text-violet-700 font-semibold">{r.controlAcctCode}</div>
-                    <div className="text-[11px] text-slate-600 truncate" title={r.controlAcctName}>
-                      {r.controlAcctName}
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-3 max-w-[180px]">
-                    <div className="text-slate-800 truncate" title={r.description}>{r.description || '-'}</div>
-                    <div className="text-[10px] text-slate-400 font-mono">Doc: {r.docNo}</div>
-                    {r.installmentDoc && (
-                      <div className="mt-0.5 text-[10px] font-semibold text-indigo-700">
-                        ผ่อนพ่วง: {r.installmentDoc}
-                        {planByDoc.get(r.installmentDoc) ? ` (${planByDoc.get(r.installmentDoc)!.totalUnpaidCount} งวด)` : ''}
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">
-                    {formatTHB(r.amount)}
-                  </td>
-                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                    <div className="text-[11px] text-slate-600 tabular-nums">{r.dueDate || '-'}</div>
-                    <span
-                      className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        r.daysOverdue > 365
-                          ? 'bg-rose-100 text-rose-700'
-                          : r.daysOverdue > 90
-                            ? 'bg-amber-100 text-amber-800'
-                            : r.daysOverdue > 0
-                              ? 'bg-blue-100 text-blue-700'
-                              : 'bg-emerald-100 text-emerald-700'
-                      }`}
+              {pagedGroups.map((group) => {
+                const isMulti = group.items.length > 1;
+                const isExpanded = Boolean(expandedCas[group.ca]);
+
+                if (!isMulti) {
+                  const r = group.items[0];
+                  return (
+                    <tr key={r.id} className="hover:bg-violet-50/50 transition-colors">
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="font-semibold text-slate-800">{r.officeName}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">{r.officeCode}</div>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="font-mono font-semibold text-slate-700">{r.ca}</div>
+                        <div className="text-[10px] text-slate-500">{r.acctClass}</div>
+                      </td>
+                      <td className="py-2.5 px-3 font-medium text-slate-900 max-w-[200px] truncate" title={r.customerName}>
+                        {r.customerName}
+                      </td>
+                      <td className="py-2.5 px-3 max-w-[180px]">
+                        <div className="font-mono text-[10px] text-violet-700 font-semibold">{r.controlAcctCode}</div>
+                        <div className="text-[11px] text-slate-600 truncate" title={r.controlAcctName}>
+                          {r.controlAcctName}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 max-w-[180px]">
+                        <div className="text-slate-800 truncate" title={r.description}>{r.description || '-'}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">Doc: {r.docNo}</div>
+                        {r.installmentDoc && (
+                          <div className="mt-0.5 text-[10px] font-semibold text-indigo-700">
+                            ผ่อนพ่วง: {r.installmentDoc}
+                            {planByDoc.get(r.installmentDoc) ? ` (${planByDoc.get(r.installmentDoc)!.totalUnpaidCount} งวด)` : ''}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">
+                        {formatTHB(r.amount)}
+                      </td>
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        <div className="text-[11px] text-slate-600 tabular-nums">{r.dueDate || '-'}</div>
+                        <span
+                          className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            r.daysOverdue > 365
+                              ? 'bg-rose-100 text-rose-700'
+                              : r.daysOverdue > 90
+                                ? 'bg-amber-100 text-amber-800'
+                                : r.daysOverdue > 0
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : 'bg-emerald-100 text-emerald-700'
+                          }`}
+                        >
+                          {r.daysOverdue > 0 ? `เกิน ${formatInt(r.daysOverdue)} วัน` : 'ยังไม่ครบกำหนด'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        {r.dunningLocked ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-white text-[10px] font-semibold">
+                            <Lock className="w-2.5 h-2.5" /> ล็อค X
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                            ปกติ
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <FollowupCellButton
+                          latestNote={latestNoteMap.get(`N054:${r.docNo || r.id}`) ?? latestNoteMap.get(`CA:${r.ca}`)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenFollowup({
+                              recordKey: `N054:${r.docNo || r.id}`,
+                              reportType: 'ZCANR054',
+                              category: 'other',
+                              ca: r.ca,
+                              customerName: r.customerName,
+                              officeCode: r.officeCode,
+                              officeName: r.officeName,
+                              amount: r.amount,
+                              subLabel: r.controlAcctName,
+                            });
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  );
+                }
+
+                return (
+                  <Fragment key={group.ca}>
+                    <tr
+                      onClick={() => toggleCaExpand(group.ca)}
+                      className="bg-violet-50/35 hover:bg-violet-50/75 transition-colors cursor-pointer"
                     >
-                      {r.daysOverdue > 0 ? `เกิน ${formatInt(r.daysOverdue)} วัน` : 'ยังไม่ครบกำหนด'}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                    {r.dunningLocked ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-white text-[10px] font-semibold">
-                        <Lock className="w-2.5 h-2.5" /> ล็อค X
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
-                        ปกติ
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <FollowupCellButton
-                      latestNote={latestNoteMap.get(`N054:${r.docNo || r.id}`)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenFollowup({
-                          recordKey: `N054:${r.docNo || r.id}`,
-                          reportType: 'ZCANR054',
-                          category: 'other',
-                          ca: r.ca,
-                          customerName: r.customerName,
-                          officeCode: r.officeCode,
-                          officeName: r.officeName,
-                          amount: r.amount,
-                          subLabel: r.controlAcctName,
-                        });
-                      }}
-                    />
-                  </td>
-                </tr>
-              ))}
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="font-semibold text-slate-800">{group.officeName}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">{group.officeCode}</div>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          {isExpanded ? (
+                            <ChevronDown className="w-3.5 h-3.5 text-violet-700 shrink-0" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5 text-violet-700 shrink-0" />
+                          )}
+                          <span className="font-mono font-semibold text-slate-800">{group.ca}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 pl-5">{group.acctClass}</div>
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-slate-900 max-w-[200px] truncate" title={group.customerName}>
+                        {group.customerName}
+                      </td>
+                      <td className="py-2.5 px-3" colSpan={2}>
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[11px] font-semibold">
+                          รวม {group.items.length} รายการเอกสาร (คลิกเพื่อ{isExpanded ? 'ยุบ' : 'ขยาย'})
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-right tabular-nums font-bold text-violet-900 whitespace-nowrap">
+                        {formatTHB(group.totalAmount)}
+                      </td>
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            group.maxDaysOverdue > 365
+                              ? 'bg-rose-100 text-rose-700'
+                              : group.maxDaysOverdue > 90
+                                ? 'bg-amber-100 text-amber-800'
+                                : group.maxDaysOverdue > 0
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : 'bg-emerald-100 text-emerald-700'
+                          }`}
+                        >
+                          {group.maxDaysOverdue > 0 ? `สูงสุด ${formatInt(group.maxDaysOverdue)} วัน` : 'ยังไม่ครบกำหนด'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        {group.hasLocked ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-white text-[10px] font-semibold">
+                            <Lock className="w-2.5 h-2.5" /> มีล็อค X
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                            ปกติ
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-center text-[11px] text-slate-400">
+                        {isExpanded ? 'ซ่อน' : 'ดูรายการ'}
+                      </td>
+                    </tr>
+
+                    {isExpanded &&
+                      group.items.map((r) => (
+                        <tr key={r.id} className="bg-slate-50/70 hover:bg-violet-50/40 transition-colors">
+                          <td className="py-2 px-3 pl-6 text-[11px] text-slate-400 whitespace-nowrap">↳</td>
+                          <td className="py-2 px-3 text-[11px] text-slate-500 font-mono whitespace-nowrap">{r.ca}</td>
+                          <td className="py-2 px-3 text-[11px] text-slate-500 truncate max-w-[200px]">{r.customerName}</td>
+                          <td className="py-2 px-3 max-w-[180px]">
+                            <div className="font-mono text-[10px] text-violet-700 font-semibold">{r.controlAcctCode}</div>
+                            <div className="text-[11px] text-slate-600 truncate" title={r.controlAcctName}>
+                              {r.controlAcctName}
+                            </div>
+                          </td>
+                          <td className="py-2 px-3 max-w-[180px]">
+                            <div className="text-slate-800 truncate" title={r.description}>{r.description || '-'}</div>
+                            <div className="text-[10px] text-slate-400 font-mono">Doc: {r.docNo}</div>
+                            {r.installmentDoc && (
+                              <div className="mt-0.5 text-[10px] font-semibold text-indigo-700">
+                                ผ่อนพ่วง: {r.installmentDoc}
+                                {planByDoc.get(r.installmentDoc) ? ` (${planByDoc.get(r.installmentDoc)!.totalUnpaidCount} งวด)` : ''}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 text-right tabular-nums font-semibold text-slate-800 whitespace-nowrap">
+                            {formatTHB(r.amount)}
+                          </td>
+                          <td className="py-2 px-3 text-center whitespace-nowrap">
+                            <div className="text-[11px] text-slate-600 tabular-nums">{r.dueDate || '-'}</div>
+                            <span
+                              className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                r.daysOverdue > 365
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : r.daysOverdue > 90
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : r.daysOverdue > 0
+                                      ? 'bg-blue-100 text-blue-700'
+                                      : 'bg-emerald-100 text-emerald-700'
+                              }`}
+                            >
+                              {r.daysOverdue > 0 ? `เกิน ${formatInt(r.daysOverdue)} วัน` : 'ยังไม่ครบกำหนด'}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 text-center whitespace-nowrap">
+                            {r.dunningLocked ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-white text-[10px] font-semibold">
+                                <Lock className="w-2.5 h-2.5" /> ล็อค X
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                                ปกติ
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3">
+                            <FollowupCellButton
+                              latestNote={latestNoteMap.get(`N054:${r.docNo || r.id}`) ?? latestNoteMap.get(`CA:${r.ca}`)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenFollowup({
+                                  recordKey: `N054:${r.docNo || r.id}`,
+                                  reportType: 'ZCANR054',
+                                  category: 'other',
+                                  ca: r.ca,
+                                  customerName: r.customerName,
+                                  officeCode: r.officeCode,
+                                  officeName: r.officeName,
+                                  amount: r.amount,
+                                  subLabel: r.controlAcctName,
+                                });
+                              }}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -584,9 +772,9 @@ export function Zcanr054View({
         <PaginationBar
           page={page}
           totalPages={totalPages}
-          showingCount={paged.length}
-          totalCount={filtered.length}
-          unitLabel="รายการ"
+          showingCount={pagedGroups.length}
+          totalCount={caGroups.length}
+          unitLabel="ราย CA"
           onPageChange={setPage}
         />
       </div>

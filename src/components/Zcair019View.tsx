@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { MainOfficeCode, Zcair019Record } from '../types/debt';
 import type { FollowupNote, FollowupTarget } from '../types/followup';
+import { MultiSelectDropdown } from './MultiSelectDropdown';
 import { OFFICE_MAP } from '../types/debt';
 import { formatInt, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
@@ -43,11 +44,11 @@ export function Zcair019View({
   latestNoteMap,
   onOpenFollowup,
 }: Zcair019ViewProps) {
-  const [subOffice, setSubOffice] = useState('ALL');
+  const [subOffice, setSubOffice] = useState<string[]>([]);
   const [groupFilter, setGroupFilter] = useState<
     'ALL' | 'eligible30' | 'waiting30' | 'ready_full_offset' | 'no_deposit'
   >('ALL');
-  const [wmsFilter, setWmsFilter] = useState('ALL');
+  const [wmsFilter, setWmsFilter] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('daysDisconnected');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -62,7 +63,7 @@ export function Zcair019View({
   }, [initialPreset]);
 
   useEffect(() => {
-    setSubOffice('ALL');
+    setSubOffice([]);
     setPage(1);
   }, [selectedMainOffice]);
 
@@ -89,8 +90,8 @@ export function Zcair019View({
       // เฉพาะเอกชนเท่านั้นที่สามารถโอนหักเงินประกันได้
       if (r.acctClass.includes('ราชการ') || r.acctClass.includes('รัฐวิสาหกิจ')) return false;
       if (selectedMainOffice !== 'ALL' && r.mainCode !== selectedMainOffice) return false;
-      if (subOffice !== 'ALL' && r.officeCode !== subOffice) return false;
-      if (wmsFilter !== 'ALL' && r.wmsStatus !== wmsFilter) return false;
+      if (subOffice.length > 0 && !subOffice.includes(r.officeCode)) return false;
+      if (wmsFilter.length > 0 && !wmsFilter.includes(r.wmsStatus)) return false;
       if (groupFilter === 'eligible30' && !(r.daysDisconnected >= 30 && r.depositAmount > 0)) return false;
       if (groupFilter === 'waiting30' && !(r.daysDisconnected < 30 && r.depositAmount > 0)) return false;
       if (groupFilter === 'ready_full_offset' && r.actionGroup !== 'ready_full_offset') return false;
@@ -182,34 +183,30 @@ export function Zcair019View({
             <option value="D053">D053 กฟอ.พรรณานิคม (2 สาขา)</option>
           </select>
 
-          <select
-            value={subOffice}
-            onChange={(e) => {
-              setSubOffice(e.target.value);
+          <MultiSelectDropdown
+            options={officeOptions.map((o) => ({ value: o.code, label: `${o.code} ${o.name}` }))}
+            selected={subOffice}
+            onChange={(next) => {
+              setSubOffice(next);
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
-          >
-            <option value="ALL">ทุกสาขาในกลุ่ม</option>
-            {officeOptions.map((o) => (
-              <option key={o.code} value={o.code}>
-                {o.code} {o.name}
-              </option>
-            ))}
-          </select>
+            placeholder="ทุกสาขาในกลุ่ม"
+            className="min-w-[170px]"
+          />
 
-          <select
-            value={wmsFilter}
-            onChange={(e) => {
-              setWmsFilter(e.target.value);
+          <MultiSelectDropdown
+            options={[
+              { value: 'ปลดสาย', label: 'ปลดสาย' },
+              { value: 'ถอดมิเตอร์', label: 'ถอดมิเตอร์' },
+            ]}
+            selected={wmsFilter}
+            onChange={(next) => {
+              setWmsFilter(next);
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
-          >
-            <option value="ALL">ทุกสถานะ WMS</option>
-            <option value="ปลดสาย">ปลดสาย</option>
-            <option value="ถอดมิเตอร์">ถอดมิเตอร์</option>
-          </select>
+            placeholder="ทุกสถานะ WMS"
+            className="min-w-[150px]"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-full">
@@ -438,7 +435,7 @@ export function Zcair019View({
                       </td>
                       <td className="py-3 px-3">
                         <FollowupCellButton
-                          latestNote={latestNoteMap.get(`I019:${r.ca}`)}
+                          latestNote={latestNoteMap.get(`I019:${r.ca}`) ?? latestNoteMap.get(`CA:${r.ca}`)}
                           onClick={(e) => {
                             e.stopPropagation();
                             onOpenFollowup({

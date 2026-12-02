@@ -77,41 +77,44 @@ export default function App() {
     let mounted = true;
 
     async function init() {
+      const cfg = loadSheetConfig();
+      const hasTarget =
+        (cfg.mode === 'sheet_id' && cfg.sheetUrlOrId.trim()) ||
+        (cfg.mode === 'apps_script' && cfg.appsScriptUrl.trim());
+
+      if (cfg.autoSync && hasTarget) {
+        try {
+          const [live, remoteNotes] = await Promise.all([
+            fetchStoreFromGoogleSheet(cfg),
+            fetchFollowupNotesFromSheet(cfg).catch(() => []),
+          ]);
+          if (mounted && remoteNotes.length > 0) {
+            setFollowupNotes((prev) => {
+              const byId = new Map(prev.map((n) => [n.id, n]));
+              for (const rn of remoteNotes) byId.set(rn.id, rn);
+              const merged = Array.from(byId.values());
+              saveLocalFollowupNotes(merged);
+              return merged;
+            });
+          }
+          if (mounted && (live.current.zcanr030Overdue.length > 0 || live.current.zcanr054.length > 0)) {
+            setStore(live);
+            setIsSheetConnected(true);
+            setDataSourceLabel('Google Sheets (ซิงค์ออนไลน์แล้ว)');
+            setLoading(false);
+            return;
+          }
+        } catch {
+          // Fallback to local snapshot below if Google Sheets sync fails
+        }
+      }
+
       try {
         const res = await fetch('/data/debt-data.json');
         const initial: DebtStore = await res.json();
         if (mounted) {
           setStore(initial);
           setLoading(false);
-        }
-
-        const cfg = loadSheetConfig();
-        const hasTarget =
-          (cfg.mode === 'sheet_id' && cfg.sheetUrlOrId.trim()) ||
-          (cfg.mode === 'apps_script' && cfg.appsScriptUrl.trim());
-        if (cfg.autoSync && hasTarget) {
-          try {
-            const [live, remoteNotes] = await Promise.all([
-              fetchStoreFromGoogleSheet(cfg),
-              fetchFollowupNotesFromSheet(cfg).catch(() => []),
-            ]);
-            if (mounted && (live.current.zcanr030Overdue.length > 0 || live.current.zcanr054.length > 0)) {
-              setStore(live);
-              setIsSheetConnected(true);
-              setDataSourceLabel('Google Sheets (ซิงค์ออนไลน์แล้ว)');
-            }
-            if (mounted && remoteNotes.length > 0) {
-              setFollowupNotes((prev) => {
-                const byId = new Map(prev.map((n) => [n.id, n]));
-                for (const rn of remoteNotes) byId.set(rn.id, rn);
-                const merged = Array.from(byId.values());
-                saveLocalFollowupNotes(merged);
-                return merged;
-              });
-            }
-          } catch {
-            // keep local snapshot
-          }
         }
       } catch {
         if (mounted) setLoading(false);
@@ -135,7 +138,10 @@ export default function App() {
   const latestNoteMap = useMemo(() => getLatestNoteMap(followupNotes), [followupNotes]);
 
   const activeTimeline = useMemo(
-    () => (activeFollowupTarget ? getTimelineForKey(followupNotes, activeFollowupTarget.recordKey) : []),
+    () =>
+      activeFollowupTarget
+        ? getTimelineForKey(followupNotes, activeFollowupTarget.recordKey, activeFollowupTarget.ca)
+        : [],
     [followupNotes, activeFollowupTarget]
   );
 
@@ -179,9 +185,59 @@ export default function App() {
 
   if (loading || !effectiveStore || !store) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-slate-600">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-700" />
-        <p className="text-sm font-semibold">กำลังโหลดข้อมูลลูกหนี้ กฟจ.สกลนคร (D051–D053)...</p>
+      <div className="min-h-screen flex flex-col">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="glass-card rounded-2xl h-16 px-5 flex items-center justify-between animate-pulse">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-violet-200/70" />
+              <div className="space-y-1.5">
+                <div className="h-3.5 w-36 rounded bg-slate-200" />
+                <div className="h-2.5 w-24 rounded bg-slate-200/80" />
+              </div>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-full bg-violet-50 border border-violet-200 px-3.5 py-1.5 text-xs font-semibold text-violet-800">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              กำลังซิงค์ข้อมูลล่าสุดจาก Google Sheets...
+            </div>
+          </div>
+        </div>
+
+        <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-pulse">
+          <div className="glass-card rounded-3xl p-6 h-36 flex flex-col justify-between">
+            <div className="h-5 w-64 rounded bg-slate-200" />
+            <div className="h-8 w-48 rounded bg-violet-200/70" />
+            <div className="h-3 w-80 rounded bg-slate-200/80" />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="glass-card rounded-3xl p-5 h-44 flex flex-col justify-between">
+                <div className="flex justify-between items-center">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-200" />
+                  <div className="h-3 w-16 rounded bg-slate-200" />
+                </div>
+                <div className="space-y-2">
+                  <div className="h-3.5 w-24 rounded bg-slate-200" />
+                  <div className="h-7 w-32 rounded bg-slate-200" />
+                  <div className="h-3 w-20 rounded bg-slate-200/80" />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="glass-card rounded-2xl p-5 h-20 bg-white/60" />
+            ))}
+          </div>
+
+          <div className="glass-card rounded-3xl p-6 h-64 flex items-center justify-center">
+            <div className="flex flex-col items-center gap-2 text-slate-400">
+              <Loader2 className="w-6 h-6 animate-spin text-violet-600" />
+              <span className="text-xs font-medium">กำลังโหลดข้อมูลลูกหนี้ กฟจ.สกลนคร (D051–D053)...</span>
+            </div>
+          </div>
+        </main>
       </div>
     );
   }
@@ -247,7 +303,7 @@ export default function App() {
       <footer className="border-t border-slate-200/70 bg-white/60 backdrop-blur-sm py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div>
-            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.5.3</span>
+            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.5.4</span>
           </div>
           <div className="flex items-center gap-3">
             <span>แหล่งข้อมูล: {dataSourceLabel}</span>

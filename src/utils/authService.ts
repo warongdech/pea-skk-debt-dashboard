@@ -15,6 +15,19 @@ export interface RoleAssignment {
 /** Built-in immutable Super Admin */
 export const ROOT_SUPER_ADMIN_ID = '495199';
 
+/** Default staff IDs in แผนกบริหารรายได้ค่าไฟฟ้า กฟจ.สกลนคร */
+export const DEFAULT_STAFF_IDS = [
+  '501549',
+  '500689',
+  '501813',
+  '448729',
+  '507183',
+  '511589',
+  '9006114',
+  '9006838',
+  '9006115',
+];
+
 export function loadRoleAssignments(): RoleAssignment[] {
   try {
     const raw = localStorage.getItem(ROLES_KEY);
@@ -25,13 +38,20 @@ export function loadRoleAssignments(): RoleAssignment[] {
   } catch {
     // ignore
   }
+  const now = new Date().toISOString();
   return [
     {
       employeeId: ROOT_SUPER_ADMIN_ID,
       role: 'super_admin',
       note: 'ผู้ดูแลระบบหลัก (Root Super Admin)',
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     },
+    ...DEFAULT_STAFF_IDS.map((employeeId) => ({
+      employeeId,
+      role: 'staff' as UserRole,
+      note: 'พนักงาน แผนกบริหารรายได้ค่าไฟฟ้า กฟจ.สกลนคร',
+      updatedAt: now,
+    })),
   ];
 }
 

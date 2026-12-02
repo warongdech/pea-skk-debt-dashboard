@@ -94,10 +94,14 @@ export function FollowupTimelineModal({
             <h2 className="mt-1.5 text-base font-bold leading-snug">{target.customerName}</h2>
             <div className="mt-0.5 text-xs text-violet-100 font-mono flex flex-wrap gap-2">
               <span>CA: {target.ca}</span>
-              <span>•</span>
-              <span className="font-sans font-bold text-white tabular-nums">
-                ฿{formatTHB(target.amount)}
-              </span>
+              {target.amount > 0 && (
+                <>
+                  <span>•</span>
+                  <span className="font-sans font-bold text-white tabular-nums">
+                    ฿{formatTHB(target.amount)}
+                  </span>
+                </>
+              )}
             </div>
           </div>
           <button
@@ -217,9 +221,14 @@ export function FollowupTimelineModal({
                       className={`absolute -left-[19px] top-4 w-3 h-3 rounded-full ring-4 ring-white ${meta.dotCls}`}
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${meta.badgeCls}`}>
-                        {meta.label}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${meta.badgeCls}`}>
+                          {meta.label}
+                        </span>
+                        <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-slate-100 text-slate-600">
+                          {item.reportType}
+                        </span>
+                      </div>
                       <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 tabular-nums">
                         <Clock className="w-3 h-3" />
                         {formatThaiDateTime(item.createdAt)}

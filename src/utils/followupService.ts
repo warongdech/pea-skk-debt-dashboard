@@ -24,13 +24,16 @@ export function getLatestNoteMap(notes: FollowupNote[]): Map<string, FollowupNot
   const sorted = [...notes].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   for (const n of sorted) {
     map.set(n.recordKey, n);
+    if (n.ca) {
+      map.set(`CA:${n.ca}`, n);
+    }
   }
   return map;
 }
 
-export function getTimelineForKey(notes: FollowupNote[], recordKey: string): FollowupNote[] {
+export function getTimelineForKey(notes: FollowupNote[], recordKey: string, ca?: string): FollowupNote[] {
   return notes
-    .filter((n) => n.recordKey === recordKey)
+    .filter((n) => n.recordKey === recordKey || (Boolean(ca) && n.ca === ca))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 

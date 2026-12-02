@@ -14,6 +14,7 @@ import {
 import type { MainOfficeCode, Zcajr001Plan } from '../types/debt';
 import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
+import { MultiSelectDropdown } from './MultiSelectDropdown';
 import { formatInt, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
@@ -41,9 +42,9 @@ export function Zcajr001View({
   latestNoteMap,
   onOpenFollowup,
 }: Zcajr001ViewProps) {
-  const [subOffice, setSubOffice] = useState('ALL');
+  const [subOffice, setSubOffice] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'overdue' | 'due30' | 'future'>('ALL');
-  const [itemTypeFilter, setItemTypeFilter] = useState('ALL');
+  const [itemTypeFilter, setItemTypeFilter] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<'officeName' | 'customerName' | 'remainingAmount' | 'overdueAmount'>('overdueAmount');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -67,7 +68,7 @@ export function Zcajr001View({
   }, [initialPreset]);
 
   useEffect(() => {
-    setSubOffice('ALL');
+    setSubOffice([]);
     setPage(1);
   }, [selectedMainOffice]);
 
@@ -87,9 +88,9 @@ export function Zcajr001View({
     const q = search.trim().toLowerCase();
     return plans.filter((p) => {
       if (selectedMainOffice !== 'ALL' && p.mainCode !== selectedMainOffice) return false;
-      if (subOffice !== 'ALL' && p.officeCode !== subOffice) return false;
+      if (subOffice.length > 0 && !subOffice.includes(p.officeCode)) return false;
       if (statusFilter !== 'ALL' && p.planStatus !== statusFilter) return false;
-      if (itemTypeFilter !== 'ALL' && p.itemType !== itemTypeFilter) return false;
+      if (itemTypeFilter.length > 0 && !itemTypeFilter.includes(p.itemType)) return false;
       if (q) {
         const hay = `${p.ca} ${p.customerName} ${p.planDoc} ${p.invoiceNo} ${p.itemType} ${p.createdBy}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -170,37 +171,27 @@ export function Zcajr001View({
             <option value="D053">D053 กฟอ.พรรณานิคม (2 สาขา)</option>
           </select>
 
-          <select
-            value={subOffice}
-            onChange={(e) => {
-              setSubOffice(e.target.value);
+          <MultiSelectDropdown
+            options={officeOptions.map((o) => ({ value: o.code, label: `${o.code} ${o.name}` }))}
+            selected={subOffice}
+            onChange={(next) => {
+              setSubOffice(next);
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
-          >
-            <option value="ALL">ทุกสาขาในกลุ่ม</option>
-            {officeOptions.map((o) => (
-              <option key={o.code} value={o.code}>
-                {o.code} {o.name}
-              </option>
-            ))}
-          </select>
+            placeholder="ทุกสาขาในกลุ่ม"
+            className="min-w-[170px]"
+          />
 
-          <select
-            value={itemTypeFilter}
-            onChange={(e) => {
-              setItemTypeFilter(e.target.value);
+          <MultiSelectDropdown
+            options={itemTypes.map((t) => ({ value: t, label: t }))}
+            selected={itemTypeFilter}
+            onChange={(next) => {
+              setItemTypeFilter(next);
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
-          >
-            <option value="ALL">ทุกประเภทรายการ</option>
-            {itemTypes.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
+            placeholder="ทุกประเภทรายการ"
+            className="min-w-[170px]"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-full">
@@ -410,7 +401,7 @@ export function Zcajr001View({
                       </td>
                       <td className="py-3 px-3">
                         <FollowupCellButton
-                          latestNote={latestNoteMap.get(`J001:${p.planDoc}`)}
+                          latestNote={latestNoteMap.get(`J001:${p.planDoc}`) ?? latestNoteMap.get(`CA:${p.ca}`)}
                           onClick={(e) => {
                             e.stopPropagation();
                             onOpenFollowup({

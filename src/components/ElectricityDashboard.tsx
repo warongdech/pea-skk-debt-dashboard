@@ -6,7 +6,6 @@ import {
   BarChart3,
   Building2,
   CalendarClock,
-  Download,
   Factory,
   Landmark,
   Lock,
@@ -26,10 +25,8 @@ import {
 } from 'recharts';
 import type { DebtStore, MainOfficeCode } from '../types/debt';
 import type { FollowupNote, FollowupTarget } from '../types/followup';
-import { OFFICE_MAP } from '../types/debt';
 import { computeElectricityDelta } from '../utils/deltaEngine';
 import { formatCompactTHB, formatInt, formatPct, formatTHB } from '../utils/format';
-import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
 import { RoundHistoryTrendCard } from './RoundHistoryTrendCard';
 import { RecentFollowupsCard } from './RecentFollowupsCard';
@@ -197,50 +194,6 @@ export function ElectricityDashboard({
       };
     });
   }, [cur.zcanr030Overdue]);
-
-  const officeRows = useMemo(() => {
-    const codes = Object.keys(OFFICE_MAP).filter(
-      (c) => selectedMainOffice === 'ALL' || OFFICE_MAP[c].mainCode === selectedMainOffice
-    );
-    return codes.map((code) => {
-      const meta = OFFICE_MAP[code];
-      const r030 = cur.zcanr030Overdue.filter((r) => r.officeCode === code);
-      const i19 = cur.zcair019.filter((r) => r.officeCode === code);
-      const j01 = elecPlans.filter((p) => p.officeCode === code);
-
-      const r030Amt = r030.reduce((s, r) => s + r.overdueAmount, 0);
-      const r030GovAmt = r030
-        .filter((r) => r.acctClass.includes('ราชการ') || r.acctClass.includes('รัฐวิสาหกิจ'))
-        .reduce((s, r) => s + r.overdueAmount, 0);
-      const r030Over1Y = r030
-        .filter((r) => r.maxDaysOverdue > 365)
-        .reduce((s, r) => s + r.overdueAmount, 0);
-      const i19Dep = i19.reduce((s, r) => s + r.depositAmount, 0);
-      const i19Eligible30 = i19.filter((r) => r.daysDisconnected >= 30 && r.depositAmount > 0).length;
-      const j01Amt = j01.reduce((s, p) => s + p.remainingAmount, 0);
-      const j01Overdue = j01.reduce((s, p) => s + p.overdueAmount, 0);
-
-      const officeNew = waterfall.items.filter((it) => it.officeCode === code && it.status === 'new').length;
-      const officeCleared = waterfall.items.filter((it) => it.officeCode === code && it.status === 'cleared').length;
-
-      return {
-        code,
-        name: meta.name,
-        r030Count: r030.length,
-        r030Amt,
-        r030GovAmt,
-        r030Over1Y,
-        i19Count: i19.length,
-        i19Dep,
-        i19Eligible30,
-        j01Plans: j01.length,
-        j01Amt,
-        j01Overdue,
-        officeNew,
-        officeCleared,
-      };
-    });
-  }, [cur, elecPlans, selectedMainOffice, waterfall.items]);
 
   const jump = (v: SubView, p?: string) => {
     setSubView(v);
@@ -736,108 +689,6 @@ export function ElectricityDashboard({
         notes={followupNotes}
         onOpenTarget={onOpenFollowup}
       />
-
-      {/* GROUPED-HEADER OFFICE SUMMARY TABLE */}
-      <section className="glass-card rounded-3xl overflow-hidden">
-        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              ตารางสรุปลูกหนี้ค่าไฟฟ้ารายสาขา กฟฟ. (9 สาขา)
-            </h2>
-            <p className="text-xs text-slate-500">
-              เปรียบเทียบยอดค้างชำระ ZCANR030, เงินประกันครบ 30 วัน ZCAIR019 และผ่อนชำระค่าไฟฟ้า
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              exportRowsToExcel(
-                officeRows.map((r) => ({
-                  'รหัส กฟฟ.': r.code,
-                  'ชื่อสาขา กฟฟ.': r.name,
-                  'ค้างชำระ (ราย)': r.r030Count,
-                  'ยอดค้างชำระ (บาท)': r.r030Amt,
-                  'ราชการและรัฐวิสาหกิจ (บาท)': r.r030GovAmt,
-                  'ค้างเกิน 1 ปี (บาท)': r.r030Over1Y,
-                  'เงินประกันหักหนี้ (บาท)': r.i19Dep,
-                  'ครบ 30 วันพร้อมโอนหัก (ราย)': r.i19Eligible30,
-                  'ผ่อนชำระค่าไฟ (บาท)': r.j01Amt,
-                  'ผ่อนเลยกำหนด (บาท)': r.j01Overdue,
-                })),
-                'Electricity_Summary',
-                `PEA_SKK_Electricity_Summary_${cur.reportDate}.xlsx`
-              )
-            }
-            className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            ส่งออก Excel
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse">
-            <thead>
-              <tr className="bg-[#1E293B] text-white">
-                <th rowSpan={2} className="py-3 px-4 text-left font-semibold border-r border-slate-700/80">สาขา กฟฟ.</th>
-                <th colSpan={4} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-violet-950/60">
-                  ลูกหนี้ค่าไฟฟ้าค้างชำระ (ZCANR030)
-                </th>
-                <th colSpan={2} className="py-2 px-3 text-center font-semibold border-r border-slate-700/80 bg-slate-800">
-                  เงินประกัน (019)
-                </th>
-                <th colSpan={2} className="py-2 px-3 text-center font-semibold bg-indigo-950/50">
-                  ผ่อนชำระค่าไฟ (001)
-                </th>
-              </tr>
-              <tr className="bg-slate-800 text-slate-200 text-[11px]">
-                <th className="py-2 px-3 text-right font-medium">จำนวนราย</th>
-                <th className="py-2 px-3 text-right font-medium">ยอดค้างรวม (฿)</th>
-                <th className="py-2 px-3 text-right font-medium">ราชการ/รัฐวิสาหกิจ (฿)</th>
-                <th className="py-2 px-3 text-right font-medium border-r border-slate-700/80">ค้าง &gt;1 ปี (฿)</th>
-                <th className="py-2 px-3 text-right font-medium">เงินประกัน (฿)</th>
-                <th className="py-2 px-3 text-center font-medium border-r border-slate-700/80">ครบ 30 วันพร้อมหัก</th>
-                <th className="py-2 px-3 text-right font-medium">คงเหลือ (฿)</th>
-                <th className="py-2 px-3 text-right font-medium">เลยกำหนด (฿)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/70 bg-white/80">
-              {officeRows.map((row) => (
-                <tr key={row.code} className="hover:bg-violet-50/50">
-                  <td className="py-2.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
-                    <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] mr-2">
-                      {row.code}
-                    </span>
-                    {row.name}
-                  </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-slate-700">
-                    {formatInt(row.r030Count)}
-                    {store.previous && (
-                      <div className="text-[10px] font-semibold">
-                        <span className="text-rose-600">+{row.officeNew}</span> /{' '}
-                        <span className="text-emerald-600">-{row.officeCleared}</span>
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900">{formatTHB(row.r030Amt)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-violet-800 font-semibold">{formatTHB(row.r030GovAmt)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-rose-700 font-semibold border-r border-slate-100">
-                    {formatTHB(row.r030Over1Y)}
-                  </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-slate-800 font-semibold">{formatTHB(row.i19Dep)}</td>
-                  <td className="py-2.5 px-3 text-center tabular-nums font-semibold text-violet-800 border-r border-slate-100">
-                    {formatInt(row.i19Eligible30)} ราย
-                  </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-slate-800">{formatTHB(row.j01Amt)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-rose-700 font-semibold">
-                    {row.j01Overdue > 0 ? formatTHB(row.j01Overdue) : '-'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
     </div>
   );
 }
