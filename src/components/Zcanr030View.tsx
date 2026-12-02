@@ -553,10 +553,18 @@ export function Zcanr030View({
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-center tabular-nums font-semibold text-slate-700">
-                      <div>{c.billCount}</div>
-                      {(c.billMonths || c.oldestDueDate) && (
-                        <div className="text-[10px] font-medium text-violet-700 whitespace-nowrap mt-0.5">
-                          {c.billMonths || c.oldestDueDate}
+                      {isExpandable ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-bold whitespace-nowrap">
+                          รวม {c.billCount} บิล ({isExpanded ? 'คลิกเพื่อยุบ' : 'คลิกเพื่อขยาย'})
+                        </span>
+                      ) : (
+                        <div>
+                          <div>{c.billCount}</div>
+                          {(c.billMonths || c.oldestDueDate) && (
+                            <div className="text-[10px] font-medium text-violet-700 whitespace-nowrap mt-0.5">
+                              {c.billMonths || c.oldestDueDate}
+                            </div>
+                          )}
                         </div>
                       )}
                     </td>
@@ -637,13 +645,15 @@ export function Zcanr030View({
                       : [];
                     if (parsedBills.length > 0) {
                       return parsedBills.map((b, idx) => (
-                        <tr key={`${c.ca}-bill-${idx}`} className="bg-violet-50/40 border-t border-violet-100/80 text-[11px]">
-                          <td className="py-2 px-3 pl-8 text-slate-400 font-mono">↳ บิล #{idx + 1}</td>
-                          <td className="py-2 px-3 text-slate-700 font-medium">
-                            บิลเดือน <strong className="text-violet-900">{b.month}</strong>
-                            <span className="text-slate-400 ml-2 font-mono text-[10px]">ครบกำหนด {b.dueDate}</span>
+                        <tr key={`${c.ca}-bill-${idx}`} className="bg-slate-50/75 border-t border-slate-200/70 text-[11px]">
+                          <td className="py-2.5 px-3 pl-6 text-slate-400 font-mono">↳</td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-slate-700">{c.customerName}</div>
+                            <div className="text-[10px] text-slate-500 font-mono">
+                              CA: {c.ca} • บิลเดือน <strong className="text-violet-800">{b.month}</strong>
+                            </div>
                           </td>
-                          <td className="py-2 px-3">
+                          <td className="py-2.5 px-3 whitespace-nowrap">
                             <span
                               className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                                 b.type === 'adjusted'
@@ -654,14 +664,19 @@ export function Zcanr030View({
                               {b.type === 'adjusted' ? 'ค่าไฟปรับปรุง' : 'ค่าไฟปกติ'}
                             </span>
                           </td>
-                          <td className="py-2 px-3 text-center text-slate-400">1</td>
-                          <td className="py-2 px-3 text-right tabular-nums font-semibold text-slate-800">
+                          <td className="py-2.5 px-3 text-center text-slate-600 font-medium whitespace-nowrap">
+                            <div>บิล #{idx + 1}</div>
+                            <div className="text-[10px] text-slate-400 font-mono">{b.dueDate}</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-800 whitespace-nowrap">
                             {formatTHB(b.amount)}
                           </td>
-                          <td className="py-2 px-3 text-center tabular-nums text-slate-600">
-                            {formatInt(b.days)} วัน
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                            <span className="inline-flex px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-semibold tabular-nums">
+                              เกิน {formatInt(b.days)} วัน
+                            </span>
                           </td>
-                          <td colSpan={2} className="py-2 px-3" />
+                          <td colSpan={2} className="py-2.5 px-3 text-right text-[10px] text-slate-400" />
                         </tr>
                       ));
                     }
