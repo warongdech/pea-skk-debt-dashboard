@@ -56,6 +56,7 @@ export function OtherDebtDashboard({
 }: OtherDebtDashboardProps) {
   const [subView, setSubView] = useState<SubView>('overview');
   const [preset, setPreset] = useState<string | undefined>(undefined);
+  const [officePreset, setOfficePreset] = useState<string | undefined>(undefined);
 
   const cur = store.current;
   const otherPlans = useMemo(
@@ -161,9 +162,10 @@ export function OtherDebtDashboard({
     });
   }, [cur.zcanr054, otherPlans, selectedMainOffice]);
 
-  const jump = (v: SubView, p?: string) => {
+  const jump = (v: SubView, p?: string, office?: string) => {
     setSubView(v);
     setPreset(p);
+    setOfficePreset(office);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -174,6 +176,7 @@ export function OtherDebtDashboard({
         installmentPlans={otherPlans}
         reportDate={cur.reportDate}
         initialPreset={preset}
+        initialOffice={officePreset}
         selectedMainOffice={selectedMainOffice}
         onSelectMainOffice={onSelectMainOffice}
         onBack={() => jump('overview')}
@@ -556,24 +559,81 @@ export function OtherDebtDashboard({
             </thead>
             <tbody className="divide-y divide-slate-200/70 bg-white/80">
               {officeRows.map((row) => (
-                <tr key={row.code} className="hover:bg-indigo-50/40">
+                <tr key={row.code} className="hover:bg-indigo-50/50 transition-colors">
                   <td className="py-2.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
-                    <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] mr-2">
-                      {row.code}
-                    </span>
-                    {row.name}
+                    <button
+                      type="button"
+                      onClick={() => jump('zcanr054', undefined, row.code)}
+                      className="inline-flex items-center hover:text-indigo-700 hover:underline cursor-pointer text-left"
+                      title={`ดูรายการลูกหนี้อื่นทั้งหมดของ ${row.name}`}
+                    >
+                      <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] mr-2">
+                        {row.code}
+                      </span>
+                      {row.name}
+                    </button>
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">{formatInt(row.n54Count)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900">{formatTHB(row.n54Amt)}</td>
+                  <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">
+                    <button
+                      type="button"
+                      onClick={() => jump('zcanr054', undefined, row.code)}
+                      className="hover:text-indigo-700 hover:underline cursor-pointer"
+                    >
+                      {formatInt(row.n54Count)}
+                    </button>
+                  </td>
+                  <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900">
+                    <button
+                      type="button"
+                      onClick={() => jump('zcanr054', undefined, row.code)}
+                      className="hover:text-indigo-700 hover:underline cursor-pointer"
+                    >
+                      {formatTHB(row.n54Amt)}
+                    </button>
+                  </td>
                   <td className="py-2.5 px-3 text-right tabular-nums text-indigo-800 font-semibold">
-                    {row.violationAmt > 0 ? formatTHB(row.violationAmt) : '-'}
+                    {row.violationAmt > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => jump('zcanr054', 'violation', row.code)}
+                        className="hover:underline cursor-pointer"
+                      >
+                        {formatTHB(row.violationAmt)}
+                      </button>
+                    ) : '-'}
                   </td>
                   <td className="py-2.5 px-3 text-right tabular-nums text-rose-700 font-semibold">
-                    {row.over1yAmt > 0 ? formatTHB(row.over1yAmt) : '-'}
+                    {row.over1yAmt > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => jump('zcanr054', 'over1y', row.code)}
+                        className="hover:underline cursor-pointer"
+                      >
+                        {formatTHB(row.over1yAmt)}
+                      </button>
+                    ) : '-'}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">{formatInt(row.locked)}</td>
+                  <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">
+                    {row.locked > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => jump('zcanr054', 'locked', row.code)}
+                        className="hover:text-indigo-700 hover:underline cursor-pointer"
+                      >
+                        {formatInt(row.locked)}
+                      </button>
+                    ) : '0'}
+                  </td>
                   <td className="py-2.5 px-3 text-right tabular-nums text-slate-800 font-semibold">
-                    {row.j01Amt > 0 ? formatTHB(row.j01Amt) : '-'}
+                    {row.j01Amt > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => jump('zcajr001')}
+                        className="hover:text-indigo-700 hover:underline cursor-pointer"
+                      >
+                        {formatTHB(row.j01Amt)}
+                      </button>
+                    ) : '-'}
                   </td>
                 </tr>
               ))}

@@ -67,12 +67,19 @@ export function detectReportType(
   return 'UNKNOWN';
 }
 
+function formatThaiBillMonth(d: Date | null): string {
+  if (!d) return '';
+  const m = d.toLocaleDateString('th-TH', { month: 'short' });
+  const y = String(d.getFullYear() + 543).slice(-2);
+  return `${m} ${y}`;
+}
+
 export function parseZcanr030Rows(
   rows: unknown[][],
   refDate = new Date()
 ): { summary: Zcanr030SummaryRow[]; overdue: Zcanr030OverdueCustomer[] } {
   const summaryMap = new Map<string, Zcanr030SummaryRow & { _caSet: Set<string> }>();
-  const overdueMap = new Map<string, Zcanr030OverdueCustomer>();
+  const overdueMap = new Map<string, Zcanr030OverdueCustomer & { _monthSet: Set<string> }>();
 
   for (let i = 15; i < rows.length; i++) {
     const r = rows[i];
@@ -143,9 +150,12 @@ export function parseZcanr030Rows(
           billCategory: isAdjusted ? 'adjusted' : 'normal',
           normalAmount: 0,
           adjustedAmount: 0,
+          _monthSet: new Set<string>(),
         };
         overdueMap.set(ca, cRow);
       }
+      const bm = formatThaiBillMonth(parseDate(r[17] || dueStr));
+      if (bm) cRow._monthSet.add(bm);
       cRow.billCount += 1;
       cRow.overdueAmount = Math.round((cRow.overdueAmount + amount) * 100) / 100;
       if (isAdjusted) {
@@ -172,7 +182,12 @@ export function parseZcanr030Rows(
     ...rest,
     caCount: _caSet.size,
   }));
-  const overdue = Array.from(overdueMap.values()).sort((a, b) => b.overdueAmount - a.overdueAmount);
+  const overdue = Array.from(overdueMap.values())
+    .map(({ _monthSet, ...rest }) => ({
+      ...rest,
+      billMonths: Array.from(_monthSet).join(', '),
+    }))
+    .sort((a, b) => b.overdueAmount - a.overdueAmount);
   return { summary, overdue };
 }
 

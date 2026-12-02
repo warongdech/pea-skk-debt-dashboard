@@ -38,6 +38,7 @@ interface Zcanr054ViewProps {
   installmentPlans: Zcajr001Plan[];
   reportDate: string;
   initialPreset?: string;
+  initialOffice?: string;
   selectedMainOffice: 'ALL' | MainOfficeCode;
   onSelectMainOffice: (code: 'ALL' | MainOfficeCode) => void;
   onBack: () => void;
@@ -70,13 +71,14 @@ export function Zcanr054View({
   installmentPlans,
   reportDate,
   initialPreset,
+  initialOffice,
   selectedMainOffice,
   onSelectMainOffice,
   onBack,
   latestNoteMap,
   onOpenFollowup,
 }: Zcanr054ViewProps) {
-  const [subOffice, setSubOffice] = useState<string[]>([]);
+  const [subOffice, setSubOffice] = useState<string[]>(initialOffice ? [initialOffice] : []);
   const [agingFilter, setAgingFilter] = useState<'ALL' | 'OVER1Y' | 'OVER90' | 'LOCKED'>('ALL');
   const [controlAcct, setControlAcct] = useState<string[]>([]);
   const [followupFilter, setFollowupFilter] = useState<string[]>([]);

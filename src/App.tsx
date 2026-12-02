@@ -17,6 +17,7 @@ import { SystemSettingsModal } from './components/SystemSettingsModal';
 import { LoginPage } from './components/LoginPage';
 import { FollowupTimelineModal } from './components/FollowupTimelineModal';
 import { buildSimulatedPreviousStore } from './utils/deltaEngine';
+import { loadCachedDebtStore, saveCachedDebtStore } from './utils/localCache';
 import {
   clearEmployeeSession,
   getUserRole,
@@ -82,6 +83,18 @@ export default function App() {
         (cfg.mode === 'sheet_id' && cfg.sheetUrlOrId.trim()) ||
         (cfg.mode === 'apps_script' && cfg.appsScriptUrl.trim());
 
+      // 1. Load from IndexedDB cache first for instant (< 1s) render
+      const cached = await loadCachedDebtStore();
+      if (mounted && cached && (cached.current.zcanr030Overdue.length > 0 || cached.current.zcanr054.length > 0)) {
+        setStore(cached);
+        setLoading(false);
+        setDataSourceLabel(
+          cfg.autoSync && hasTarget
+            ? 'แคชล่าสุดในเครื่อง (กำลังตรวจสอบอัปเดต...)'
+            : 'แคชล่าสุดในเครื่อง'
+        );
+      }
+
       if (cfg.autoSync && hasTarget) {
         try {
           const [live, remoteNotes] = await Promise.all([
@@ -99,14 +112,20 @@ export default function App() {
           }
           if (mounted && (live.current.zcanr030Overdue.length > 0 || live.current.zcanr054.length > 0)) {
             setStore(live);
+            saveCachedDebtStore(live);
             setIsSheetConnected(true);
             setDataSourceLabel('Google Sheets (ซิงค์ออนไลน์แล้ว)');
             setLoading(false);
             return;
           }
         } catch {
-          // Fallback to local snapshot below if Google Sheets sync fails
+          // Fallback to cached or local snapshot below
         }
+      }
+
+      if (mounted && cached) {
+        setLoading(false);
+        return;
       }
 
       try {
@@ -303,7 +322,7 @@ export default function App() {
       <footer className="border-t border-slate-200/70 bg-white/60 backdrop-blur-sm py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div>
-            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.5.4</span>
+            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.5.5</span>
           </div>
           <div className="flex items-center gap-3">
             <span>แหล่งข้อมูล: {dataSourceLabel}</span>
@@ -330,6 +349,7 @@ export default function App() {
             onConfigSaved={setSheetConfig}
             onStoreSynced={(fresh, label) => {
               setStore(fresh);
+              saveCachedDebtStore(fresh);
               setDemoMode(false);
               setDataSourceLabel(label);
               setIsSheetConnected(true);
@@ -344,6 +364,7 @@ export default function App() {
             sheetConfig={sheetConfig}
             onStoreUpdated={(next, label) => {
               setStore(next);
+              saveCachedDebtStore(next);
               setDemoMode(false);
               setDataSourceLabel(label);
               showToast('อัปเดตรอบข้อมูลไฟล์ SAP สำเร็จเรียบร้อยแล้ว');

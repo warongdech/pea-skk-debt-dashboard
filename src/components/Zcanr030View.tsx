@@ -531,7 +531,12 @@ export function Zcanr030View({
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-center tabular-nums font-semibold text-slate-700">
-                      {c.billCount}
+                      <div>{c.billCount}</div>
+                      {(c.billMonths || c.oldestDueDate) && (
+                        <div className="text-[10px] font-medium text-violet-700 whitespace-nowrap mt-0.5">
+                          {c.billMonths || c.oldestDueDate}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">
                       {formatTHB(c.overdueAmount)}

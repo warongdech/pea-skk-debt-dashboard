@@ -65,6 +65,7 @@ export interface Zcanr030OverdueCustomer {
   billCategory?: 'normal' | 'adjusted' | 'mixed'; // ค่าไฟฟ้าปกติ vs ค่าไฟฟ้าปรับปรุง
   normalAmount?: number;
   adjustedAmount?: number;
+  billMonths?: string; // เดือนของบิลที่ค้างชำระ เช่น "ต.ค. 69, พ.ย. 69"
 }
 
 /** ZCANR054: รายงานรายการลูกหนี้อื่น/การค้าอื่น */

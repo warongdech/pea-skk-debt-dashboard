@@ -111,7 +111,7 @@ export function RoundHistoryTrendCard({
               name="ลูกหนี้เดิม (คงค้างจากรอบก่อน)"
               stackId="debt"
               fill={existingColor}
-              radius={[0, 0, 4, 4]}
+              radius={[4, 4, 0, 0]}
             />
             <Bar
               dataKey="newAmt"
