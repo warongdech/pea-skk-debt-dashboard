@@ -79,7 +79,13 @@ export function parseZcanr030Rows(
   refDate = new Date()
 ): { summary: Zcanr030SummaryRow[]; overdue: Zcanr030OverdueCustomer[] } {
   const summaryMap = new Map<string, Zcanr030SummaryRow & { _caSet: Set<string> }>();
-  const overdueMap = new Map<string, Zcanr030OverdueCustomer & { _monthSet: Set<string> }>();
+  const overdueMap = new Map<
+    string,
+    Zcanr030OverdueCustomer & {
+      _monthSet: Set<string>;
+      _bills: { month: string; dueDate: string; amount: number; days: number; type: string }[];
+    }
+  >();
 
   for (let i = 15; i < rows.length; i++) {
     const r = rows[i];
@@ -151,11 +157,19 @@ export function parseZcanr030Rows(
           normalAmount: 0,
           adjustedAmount: 0,
           _monthSet: new Set<string>(),
+          _bills: [],
         };
         overdueMap.set(ca, cRow);
       }
       const bm = formatThaiBillMonth(parseDate(r[17] || dueStr));
       if (bm) cRow._monthSet.add(bm);
+      cRow._bills.push({
+        month: bm || dueStr || '-',
+        dueDate: dueStr || '-',
+        amount,
+        days: daysOverdue,
+        type: isAdjusted ? 'adjusted' : 'normal',
+      });
       cRow.billCount += 1;
       cRow.overdueAmount = Math.round((cRow.overdueAmount + amount) * 100) / 100;
       if (isAdjusted) {
@@ -183,10 +197,19 @@ export function parseZcanr030Rows(
     caCount: _caSet.size,
   }));
   const overdue = Array.from(overdueMap.values())
-    .map(({ _monthSet, ...rest }) => ({
-      ...rest,
-      billMonths: Array.from(_monthSet).join(', '),
-    }))
+    .map(({ _monthSet, _bills, ...rest }) => {
+      const sortedBills = _bills.sort((a, b) => b.days - a.days);
+      return {
+        ...rest,
+        billMonths: Array.from(_monthSet).join(', '),
+        billDetails:
+          sortedBills.length > 1
+            ? sortedBills
+                .map((b) => `${b.month}|${b.dueDate}|${b.amount}|${b.days}|${b.type}`)
+                .join(';;')
+            : '',
+      };
+    })
     .sort((a, b) => b.overdueAmount - a.overdueAmount);
   return { summary, overdue };
 }

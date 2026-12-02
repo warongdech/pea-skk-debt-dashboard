@@ -66,6 +66,7 @@ export interface Zcanr030OverdueCustomer {
   normalAmount?: number;
   adjustedAmount?: number;
   billMonths?: string; // เดือนของบิลที่ค้างชำระ เช่น "ต.ค. 69, พ.ย. 69"
+  billDetails?: string; // รายละเอียดแต่ละบิลแบบกระชับ "เดือน|วันครบกำหนด|ยอดเงิน|วันค้าง|normal/adjusted;;..."
 }
 
 /** ZCANR054: รายงานรายการลูกหนี้อื่น/การค้าอื่น */

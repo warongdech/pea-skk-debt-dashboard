@@ -126,6 +126,7 @@ function mapR030Overdue(rows: Record<string, unknown>[]): Zcanr030OverdueCustome
         dunningLocked: ['TRUE', 'true', 'X', '1'].includes(s(r.dunningLocked)),
         hasInstallment: ['TRUE', 'true', 'X', '1'].includes(s(r.hasInstallment)),
         billMonths: s(r.billMonths),
+        billDetails: s(r.billDetails),
       };
     });
 }

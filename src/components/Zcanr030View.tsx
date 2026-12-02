@@ -622,31 +622,75 @@ export function Zcanr030View({
                       />
                     </td>
                   </tr>
-                  {isExpandable && isExpanded && (
-                    <tr className="bg-violet-50/40">
-                      <td colSpan={8} className="px-6 py-2.5">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-700">
-                          <span className="font-semibold text-violet-900">
-                            บิลค้างชำระ ({c.billCount} บิล):
-                          </span>
-                          {monthList.length > 0 ? (
-                            monthList.map((m, idx) => (
-                              <span
-                                key={`${c.ca}-m-${idx}`}
-                                className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white border border-violet-200 text-violet-800 font-semibold shadow-2xs"
-                              >
-                                {m}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="text-slate-500">
-                              ครบกำหนดเก่าสุด {c.oldestDueDate || '-'} (อัปโหลดไฟล์ SAP รอบใหม่เพื่อแสดงรายชื่อเดือนครบทุกบิล)
+                  {isExpandable && isExpanded && (() => {
+                    const parsedBills = c.billDetails
+                      ? c.billDetails.split(';;').filter(Boolean).map((entry) => {
+                          const [month, dueDate, amtStr, daysStr, type] = entry.split('|');
+                          return {
+                            month: month || '-',
+                            dueDate: dueDate || '-',
+                            amount: Number(amtStr) || 0,
+                            days: Number(daysStr) || 0,
+                            type: type || 'normal',
+                          };
+                        })
+                      : [];
+                    if (parsedBills.length > 0) {
+                      return parsedBills.map((b, idx) => (
+                        <tr key={`${c.ca}-bill-${idx}`} className="bg-violet-50/40 border-t border-violet-100/80 text-[11px]">
+                          <td className="py-2 px-3 pl-8 text-slate-400 font-mono">↳ บิล #{idx + 1}</td>
+                          <td className="py-2 px-3 text-slate-700 font-medium">
+                            บิลเดือน <strong className="text-violet-900">{b.month}</strong>
+                            <span className="text-slate-400 ml-2 font-mono text-[10px]">ครบกำหนด {b.dueDate}</span>
+                          </td>
+                          <td className="py-2 px-3">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                b.type === 'adjusted'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {b.type === 'adjusted' ? 'ค่าไฟปรับปรุง' : 'ค่าไฟปกติ'}
                             </span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )}
+                          </td>
+                          <td className="py-2 px-3 text-center text-slate-400">1</td>
+                          <td className="py-2 px-3 text-right tabular-nums font-semibold text-slate-800">
+                            {formatTHB(b.amount)}
+                          </td>
+                          <td className="py-2 px-3 text-center tabular-nums text-slate-600">
+                            {formatInt(b.days)} วัน
+                          </td>
+                          <td colSpan={2} className="py-2 px-3" />
+                        </tr>
+                      ));
+                    }
+                    return (
+                      <tr className="bg-violet-50/40">
+                        <td colSpan={8} className="px-6 py-2.5">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-700">
+                            <span className="font-semibold text-violet-900">
+                              บิลค้างชำระ ({c.billCount} บิล):
+                            </span>
+                            {monthList.length > 0 ? (
+                              monthList.map((m, idx) => (
+                                <span
+                                  key={`${c.ca}-m-${idx}`}
+                                  className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white border border-violet-200 text-violet-800 font-semibold shadow-2xs"
+                                >
+                                  {m}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-slate-500">
+                                ครบกำหนดเก่าสุด {c.oldestDueDate || '-'} (อัปโหลดไฟล์ SAP รอบใหม่เพื่อแยกรายการบิลแต่ละเดือนพร้อมยอดเงิน)
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })()}
                 </Fragment>
                 );
               })}
