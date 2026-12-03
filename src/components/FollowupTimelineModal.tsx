@@ -70,6 +70,9 @@ export function FollowupTimelineModal({
 
   if (!target) return null;
 
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayNote = timeline.find((n) => (n.createdAt || '').slice(0, 10) === todayKey);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!note.trim()) return;
@@ -146,6 +149,13 @@ export function FollowupTimelineModal({
                   ผู้บันทึก: <strong className="text-slate-700">{employee.fullName}</strong> ({employee.employeeId})
                 </span>
               </div>
+
+              {todayNote && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
+                  <strong>แจ้งเตือนกันบันทึกซ้ำ:</strong> รายนี้มีการติดตามแล้ววันนี้โดย{' '}
+                  <strong>{todayNote.employeeName}</strong> ({formatThaiDateTime(todayNote.createdAt)}) — โปรดตรวจสอบประวัติด้านล่างก่อนบันทึกเพิ่ม
+                </div>
+              )}
 
               {/* Status Pills */}
               <div className="flex flex-wrap gap-1.5">

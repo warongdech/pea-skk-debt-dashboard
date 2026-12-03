@@ -165,6 +165,45 @@ export default function App() {
     [followupNotes, activeFollowupTarget]
   );
 
+  const syncFollowupNotesFromSheet = async () => {
+    const cfg = loadSheetConfig();
+    const hasTarget =
+      (cfg.mode === 'sheet_id' && cfg.sheetUrlOrId.trim()) ||
+      (cfg.mode === 'apps_script' && cfg.appsScriptUrl.trim());
+    if (!hasTarget) return;
+    try {
+      const remoteNotes = await fetchFollowupNotesFromSheet(cfg);
+      if (remoteNotes.length > 0) {
+        setFollowupNotes((prev) => {
+          const byId = new Map(prev.map((n) => [n.id, n]));
+          for (const rn of remoteNotes) byId.set(rn.id, rn);
+          const merged = Array.from(byId.values());
+          saveLocalFollowupNotes(merged);
+          return merged;
+        });
+      }
+    } catch {
+      // ignore transient network errors during background poll
+    }
+  };
+
+  // Auto-poll FOLLOWUP_NOTES every 25s when tab is visible so all users see updates near real-time
+  useEffect(() => {
+    if (!employee) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncFollowupNotesFromSheet();
+      }
+    }, 25000);
+    return () => clearInterval(timer);
+  }, [employee, sheetConfig]);
+
+  const handleOpenFollowup = (target: FollowupTarget) => {
+    setActiveFollowupTarget(target);
+    // Just-in-time refresh from Google Sheets so user sees colleagues' latest notes before typing
+    syncFollowupNotesFromSheet();
+  };
+
   const handleAddFollowupNote = async (payload: {
     status: FollowupStatus;
     note: string;
@@ -193,10 +232,13 @@ export default function App() {
     setFollowupNotes(next);
     saveLocalFollowupNotes(next);
 
-    // Sync to Google Sheets FOLLOWUP_NOTES tab in background if Apps Script URL is configured
-    pushFollowupNoteToSheet(sheetConfig, newNote).catch(() => {
-      // Local copy is already safely persisted
-    });
+    // Confirmed sync to Google Sheets FOLLOWUP_NOTES tab
+    try {
+      await pushFollowupNoteToSheet(sheetConfig, newNote);
+      showToast('บันทึกและซิงค์ผลการติดตามขึ้น Google Sheets เรียบร้อยแล้ว');
+    } catch {
+      showToast('บันทึกในเครื่องแล้ว (แต่ซิงค์ขึ้น Google Sheets ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต)');
+    }
   };
 
   if (!employee) {
@@ -303,7 +345,7 @@ export default function App() {
             onSelectMainOffice={setSelectedMainOffice}
             followupNotes={followupNotes}
             latestNoteMap={latestNoteMap}
-            onOpenFollowup={setActiveFollowupTarget}
+            onOpenFollowup={handleOpenFollowup}
           />
         ) : activePage === 'other' ? (
           <OtherDebtDashboard
@@ -315,13 +357,13 @@ export default function App() {
             onSelectMainOffice={setSelectedMainOffice}
             followupNotes={followupNotes}
             latestNoteMap={latestNoteMap}
-            onOpenFollowup={setActiveFollowupTarget}
+            onOpenFollowup={handleOpenFollowup}
           />
         ) : (
           <FollowupHistoryView
             notes={followupNotes}
             store={effectiveStore}
-            onOpenFollowup={setActiveFollowupTarget}
+            onOpenFollowup={handleOpenFollowup}
           />
         )}
       </main>
@@ -329,7 +371,7 @@ export default function App() {
       <footer className="border-t border-slate-200/70 bg-white/60 backdrop-blur-sm py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div>
-            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.6.0</span>
+            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.6.1</span>
           </div>
           <div className="flex items-center gap-3">
             <span>แหล่งข้อมูล: {dataSourceLabel}</span>
