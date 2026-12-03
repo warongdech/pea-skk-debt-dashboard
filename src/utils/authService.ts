@@ -108,15 +108,18 @@ export function hasPermission(
 
 /**
  * Restrict editing/saving followup notes to the employee's own business_area (e.g. D051, D052, D053).
- * Super Admin and Admin can edit across all areas.
+ * Super Admin (495199), Admin, and executive positions (ผจก. / รจก.) can access & edit all areas.
  */
 export function canEditCustomerByArea(
   session: EmployeeSession | null,
   targetOfficeCode?: string
 ): boolean {
   if (!session) return false;
+  if (session.employeeId.trim() === ROOT_SUPER_ADMIN_ID) return true;
   const role = getUserRole(session);
   if (role === 'super_admin' || role === 'admin') return true;
+  const pos = (session.position || '').trim();
+  if (pos.includes('ผจก.') || pos.includes('รจก.')) return true;
   const area = (session.businessArea || session.officeCode.slice(0, 4) || '').trim().toUpperCase();
   if (!area || !targetOfficeCode) return true;
   return targetOfficeCode.trim().toUpperCase().startsWith(area);
