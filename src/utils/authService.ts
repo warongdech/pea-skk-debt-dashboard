@@ -106,6 +106,22 @@ export function hasPermission(
   return false;
 }
 
+/**
+ * Restrict editing/saving followup notes to the employee's own business_area (e.g. D051, D052, D053).
+ * Super Admin and Admin can edit across all areas.
+ */
+export function canEditCustomerByArea(
+  session: EmployeeSession | null,
+  targetOfficeCode?: string
+): boolean {
+  if (!session) return false;
+  const role = getUserRole(session);
+  if (role === 'super_admin' || role === 'admin') return true;
+  const area = (session.businessArea || session.officeCode.slice(0, 4) || '').trim().toUpperCase();
+  if (!area || !targetOfficeCode) return true;
+  return targetOfficeCode.trim().toUpperCase().startsWith(area);
+}
+
 export function loadEmployeeSession(): EmployeeSession | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
@@ -137,6 +153,10 @@ export async function loginEmployee(username: string, password: string): Promise
     authen?: boolean;
     employeeId?: string;
     fullname?: string;
+    peaCode?: string;
+    businessArea?: string;
+    department?: string;
+    position?: string;
     error?: string;
   };
 
@@ -144,12 +164,16 @@ export async function loginEmployee(username: string, password: string): Promise
     throw new Error(data.error || 'รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง');
   }
 
+  const officeCode = (data.peaCode || 'D05101').trim();
+  const businessArea = (data.businessArea || officeCode.slice(0, 4) || 'D051').trim();
+
   const session: EmployeeSession = {
     employeeId: data.employeeId || empUser,
     fullName: data.fullname || empUser,
-    position: 'พนักงาน กฟภ.',
-    department: 'แผนกบริหารรายได้ค่าไฟฟ้า',
-    officeCode: 'D05101',
+    position: data.position || 'พนักงาน กฟภ.',
+    department: data.department || 'แผนกบริหารรายได้ค่าไฟฟ้า',
+    officeCode,
+    businessArea,
     authMode: 'sso_api',
   };
 

@@ -15,6 +15,7 @@ import type {
   FollowupTarget,
 } from '../types/followup';
 import { FOLLOWUP_STATUSES } from '../types/followup';
+import { canEditCustomerByArea } from '../utils/authService';
 import { formatTHB } from '../utils/format';
 
 interface FollowupTimelineModalProps {
@@ -72,6 +73,8 @@ export function FollowupTimelineModal({
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const todayNote = timeline.find((n) => (n.createdAt || '').slice(0, 10) === todayKey);
+  const canEditArea = canEditCustomerByArea(employee, target.officeCode);
+  const empArea = employee?.businessArea || employee?.officeCode?.slice(0, 4) || '-';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,6 +140,17 @@ export function FollowupTimelineModal({
               >
                 เข้าสู่ระบบพนักงาน
               </button>
+            </div>
+          ) : !canEditArea ? (
+            <div className="rounded-2xl bg-slate-100 border border-slate-200 p-4 flex items-start gap-3 text-xs">
+              <Lock className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold text-slate-800">โหมดดูประวัติอย่างเดียว (จำกัดสิทธิ์ตาม Business Area)</div>
+                <div className="text-slate-600 mt-0.5">
+                  คุณสังกัดพื้นที่ <strong className="font-mono text-slate-900">{empArea}</strong> จึงสามารถดูประวัติของ{' '}
+                  <strong className="font-mono text-slate-900">{target.officeCode}</strong> ได้เท่านั้น (ไม่สามารถบันทึกแก้ไขข้ามพื้นที่ได้)
+                </div>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3 text-xs">

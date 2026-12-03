@@ -80,13 +80,20 @@ export default async (req: Request, context: Context) => {
     }
 
     const employeeId = String(result.employeeId || username).trim();
-    const fullname = String(result.fullname || employeeId).trim();
+    const fullname = String(result.fullname || result.full_name || employeeId).trim();
+    const peaCode = String(result.pea_code || '').trim();
+    const businessArea = String(result.business_area || '').trim();
+    const department = String(result.cost_center_name || '').trim();
+    const position = String(result.stell_text_short || '').trim();
 
     if (!inspectOnly) {
       const now = Math.floor(Date.now() / 1000);
       const exp = now + 60 * 60 * 12; // 12 hours
 
-      const token = signSession({ employeeId, fullname, iat: now, exp }, sessionSecret);
+      const token = signSession(
+        { employeeId, fullname, peaCode, businessArea, iat: now, exp },
+        sessionSecret
+      );
       context.cookies.set({
         name: 'pea_skk_session',
         value: token,
@@ -102,6 +109,10 @@ export default async (req: Request, context: Context) => {
       authen: true,
       employeeId,
       fullname,
+      peaCode,
+      businessArea,
+      department,
+      position,
       raw: result,
     });
   } catch {

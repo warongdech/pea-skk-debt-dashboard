@@ -97,5 +97,6 @@ export interface EmployeeSession {
   position: string;
   department: string;
   officeCode: string;
+  businessArea?: string;
   authMode: 'sso_api' | 'directory';
 }
