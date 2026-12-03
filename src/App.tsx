@@ -348,9 +348,25 @@ export default function App() {
             latestNoteMap={latestNoteMap}
             onOpenFollowup={handleOpenFollowup}
           />
+        ) : activePage === 'normal' ? (
+          <div className="pt-4">
+            <Zcanr030View
+              key="r030-normal"
+              customers={effectiveStore.current.zcanr030Overdue}
+              installmentPlans={effectiveStore.current.zcajr001Plans.filter((p) => p.category === 'electricity')}
+              reportDate={effectiveStore.current.reportDate}
+              initialPreset="normal"
+              selectedMainOffice={selectedMainOffice}
+              onSelectMainOffice={setSelectedMainOffice}
+              onBack={() => setActivePage('electricity')}
+              latestNoteMap={latestNoteMap}
+              onOpenFollowup={handleOpenFollowup}
+            />
+          </div>
         ) : activePage === 'adjusted' ? (
           <div className="pt-4">
             <Zcanr030View
+              key="r030-adjusted"
               customers={effectiveStore.current.zcanr030Overdue}
               installmentPlans={effectiveStore.current.zcajr001Plans.filter((p) => p.category === 'electricity')}
               reportDate={effectiveStore.current.reportDate}
@@ -386,7 +402,7 @@ export default function App() {
       <footer className="border-t border-slate-200/70 bg-white/60 backdrop-blur-sm py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div>
-            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.7.1</span>
+            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.7.2</span>
           </div>
           <div className="flex items-center gap-3">
             <span>แหล่งข้อมูล: {dataSourceLabel}</span>

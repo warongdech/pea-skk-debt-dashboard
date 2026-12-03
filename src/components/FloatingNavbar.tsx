@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { EmployeeSession } from '../types/followup';
 
-export type MainPage = 'electricity' | 'adjusted' | 'other' | 'history';
+export type MainPage = 'electricity' | 'normal' | 'adjusted' | 'other' | 'history';
 
 interface FloatingNavbarProps {
   activePage: MainPage;
@@ -88,19 +88,33 @@ export function FloatingNavbar({
             )}
           </button>
 
-          {/* 4 Main Reports Switcher */}
+          {/* 5 Main Reports Switcher */}
           <div className="hidden md:flex items-center gap-1 bg-slate-100/90 p-1 rounded-full border border-slate-200/60 shrink-0">
             <button
               type="button"
               onClick={() => onPageChange('electricity')}
-              title="ลูกหนี้ค่าไฟฟ้าปกติ (030 • 019 • 001)"
+              title="หน้าแรกแดชบอร์ดภาพรวมลูกหนี้ค่าไฟฟ้า"
               className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'electricity'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <Zap className={`w-3.5 h-3.5 ${activePage === 'electricity' ? 'text-violet-600' : ''}`} />
+              <Home className={`w-3.5 h-3.5 ${activePage === 'electricity' ? 'text-violet-600' : ''}`} />
+              <span>ภาพรวมค่าไฟฟ้า</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onPageChange('normal')}
+              title="รายละเอียดลูกหนี้ค่าไฟฟ้าปกติ (ZCANR030)"
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                activePage === 'normal'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Zap className={`w-3.5 h-3.5 ${activePage === 'normal' ? 'text-violet-600' : ''}`} />
               <span>ค่าไฟฟ้าปกติ</span>
             </button>
 
