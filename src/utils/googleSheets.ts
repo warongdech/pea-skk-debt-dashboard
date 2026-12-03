@@ -125,6 +125,11 @@ function mapR030Overdue(rows: Record<string, unknown>[]): Zcanr030OverdueCustome
         oldestDueDate: s(r.oldestDueDate),
         dunningLocked: ['TRUE', 'true', 'X', '1'].includes(s(r.dunningLocked)),
         hasInstallment: ['TRUE', 'true', 'X', '1'].includes(s(r.hasInstallment)),
+        glAccount: s(r.glAccount),
+        isPostOffset121: ['TRUE', 'true', 'X', '1'].includes(s(r.isPostOffset121)) || s(r.glAccount).startsWith('121'),
+        billCategory: (s(r.billCategory) as Zcanr030OverdueCustomer['billCategory']) || 'normal',
+        normalAmount: toNum(r.normalAmount),
+        adjustedAmount: toNum(r.adjustedAmount),
         billMonths: s(r.billMonths),
         billDetails: s(r.billDetails),
       };
