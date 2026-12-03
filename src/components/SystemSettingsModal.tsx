@@ -52,6 +52,11 @@ export function SystemSettingsModal({
   const [resetText, setResetText] = useState('');
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState('');
+  const [ssoUser, setSsoUser] = useState('');
+  const [ssoPass, setSsoPass] = useState('');
+  const [ssoTesting, setSsoTesting] = useState(false);
+  const [ssoResult, setSsoResult] = useState<string>('');
+  const [ssoError, setSsoError] = useState<string>('');
 
   if (!open) return null;
 
@@ -315,6 +320,94 @@ export function SystemSettingsModal({
                   </div>
                 </div>
               </div>
+
+              {currentUserRole === 'super_admin' && (
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-3">
+                  <div>
+                    <div className="font-bold text-indigo-950 flex items-center gap-1.5">
+                      <Shield className="w-4 h-4 text-indigo-700" />
+                      ทดสอบดูค่าจาก API Login SSO (d1-aed.com/v1/auth/verify)
+                    </div>
+                    <p className="text-[11px] text-indigo-800 mt-0.5">
+                      กรอกรหัสพนักงานและรหัสผ่านเพื่อดูโครงสร้าง JSON ทั้งหมดที่ API ส่งกลับมา (ไม่บันทึกรหัสผ่านและไม่เปลี่ยน Session ปัจจุบัน)
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      value={ssoUser}
+                      onChange={(e) => setSsoUser(e.target.value)}
+                      placeholder="รหัสพนักงาน (เช่น 495199)"
+                      className="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <input
+                      type="password"
+                      value={ssoPass}
+                      onChange={(e) => setSsoPass(e.target.value)}
+                      placeholder="รหัสผ่าน SSO"
+                      className="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={ssoTesting || !ssoUser.trim() || !ssoPass}
+                      onClick={async () => {
+                        setSsoTesting(true);
+                        setSsoError('');
+                        setSsoResult('');
+                        try {
+                          const res = await fetch('/api/auth/verify', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              username: ssoUser.trim(),
+                              password: ssoPass,
+                              inspect: true,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok) {
+                            setSsoError(data?.error || `HTTP ${res.status}`);
+                          }
+                          setSsoResult(JSON.stringify(data, null, 2));
+                        } catch (err) {
+                          setSsoError(err instanceof Error ? err.message : 'เชื่อมต่อ API ไม่สำเร็จ');
+                        } finally {
+                          setSsoTesting(false);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 disabled:opacity-40 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+                    >
+                      {ssoTesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Shield className="w-3.5 h-3.5" />}
+                      {ssoTesting ? 'กำลังตรวจสอบ...' : 'เรียกดูค่าจาก API'}
+                    </button>
+                  </div>
+
+                  {ssoError && (
+                    <div className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                      {ssoError}
+                    </div>
+                  )}
+
+                  {ssoResult && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-indigo-900">
+                        <span>ผลลัพธ์ JSON จาก API:</span>
+                        <button
+                          type="button"
+                          onClick={() => navigator.clipboard?.writeText(ssoResult)}
+                          className="text-indigo-700 hover:underline cursor-pointer"
+                        >
+                          คัดลอก JSON
+                        </button>
+                      </div>
+                      <pre className="rounded-xl bg-slate-900 text-emerald-300 p-3 text-[11px] font-mono overflow-x-auto max-h-56">
+                        {ssoResult}
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {currentUserRole === 'super_admin' && (
                 <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-3">

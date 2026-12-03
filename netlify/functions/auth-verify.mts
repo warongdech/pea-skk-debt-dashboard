@@ -29,15 +29,16 @@ export default async (req: Request, context: Context) => {
     );
   }
 
-  let body: { username?: unknown; password?: unknown };
+  let body: { username?: unknown; password?: unknown; inspect?: unknown };
   try {
-    body = (await req.json()) as { username?: unknown; password?: unknown };
+    body = (await req.json()) as { username?: unknown; password?: unknown; inspect?: unknown };
   } catch {
     return Response.json({ authen: false, error: 'Invalid JSON body' }, { status: 400 });
   }
 
   const username = String(body.username ?? '').trim();
   const password = String(body.password ?? '');
+  const inspectOnly = body.inspect === true;
 
   if (!username || !password) {
     return Response.json(
@@ -65,39 +66,43 @@ export default async (req: Request, context: Context) => {
       );
     }
 
-    const result = (await upstream.json()) as {
-      authen?: boolean;
-      employeeId?: string;
-      fullname?: string;
-    };
+    const result = (await upstream.json()) as Record<string, unknown>;
 
     if (result?.authen !== true) {
       return Response.json(
-        { authen: false, error: 'การยืนยันตัวตนไม่ผ่าน (authen=false)' },
+        {
+          authen: false,
+          error: 'การยืนยันตัวตนไม่ผ่าน (authen=false)',
+          ...(inspectOnly ? { raw: result } : {}),
+        },
         { status: 401 }
       );
     }
 
     const employeeId = String(result.employeeId || username).trim();
     const fullname = String(result.fullname || employeeId).trim();
-    const now = Math.floor(Date.now() / 1000);
-    const exp = now + 60 * 60 * 12; // 12 hours
 
-    const token = signSession({ employeeId, fullname, iat: now, exp }, sessionSecret);
-    context.cookies.set({
-      name: 'pea_skk_session',
-      value: token,
-      httpOnly: true,
-      secure: req.url.startsWith('https://'),
-      sameSite: 'Lax',
-      path: '/',
-      maxAge: 60 * 60 * 12,
-    });
+    if (!inspectOnly) {
+      const now = Math.floor(Date.now() / 1000);
+      const exp = now + 60 * 60 * 12; // 12 hours
+
+      const token = signSession({ employeeId, fullname, iat: now, exp }, sessionSecret);
+      context.cookies.set({
+        name: 'pea_skk_session',
+        value: token,
+        httpOnly: true,
+        secure: req.url.startsWith('https://'),
+        sameSite: 'Lax',
+        path: '/',
+        maxAge: 60 * 60 * 12,
+      });
+    }
 
     return Response.json({
       authen: true,
       employeeId,
       fullname,
+      raw: result,
     });
   } catch {
     return Response.json(
