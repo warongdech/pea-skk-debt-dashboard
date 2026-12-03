@@ -60,7 +60,9 @@ export function Zcanr030View({
   const [subOffice, setSubOffice] = useState<string[]>([]);
   const [group4, setGroup4] = useState<string[]>([]);
   const [accountScope, setAccountScope] = useState<'ACTIVE' | 'POST121'>('ACTIVE');
-  const [billTypeFilter, setBillTypeFilter] = useState<'ALL' | 'normal' | 'adjusted'>('ALL');
+  const [billTypeFilter, setBillTypeFilter] = useState<'ALL' | 'normal' | 'adjusted'>(
+    initialPreset === 'adjusted' ? 'adjusted' : 'normal'
+  );
   const [quickFilter, setQuickFilter] = useState<'ALL' | 'OVERDUE30' | 'MULTI2' | 'OVER1Y' | 'HAS_INST'>('ALL');
   const [expandedCas, setExpandedCas] = useState<Record<string, boolean>>({});
   const toggleCaExpand = (ca: string) => setExpandedCas((prev) => ({ ...prev, [ca]: !prev[ca] }));

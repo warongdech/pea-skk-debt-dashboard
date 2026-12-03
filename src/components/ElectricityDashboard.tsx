@@ -98,8 +98,10 @@ export function ElectricityDashboard({
       selectedMainOffice === 'ALL'
         ? cur.zcanr030Overdue
         : cur.zcanr030Overdue.filter((r) => r.mainCode === selectedMainOffice);
-    // แยกบัญชี 121 / ผ่านการโอนหักเงินประกันไปแล้ว (ล็อค X) ออกจากลูกหนี้ค่าไฟฟ้าปกติ
-    const r030 = r030All.filter((r) => !r.isPostOffset121 && !r.dunningLocked);
+    // แยกบัญชี 121 / ล็อค X และแยกค่าไฟฟ้าปรับปรุง ออกจากลูกหนี้ค่าไฟฟ้าปกติ
+    const r030 = r030All.filter(
+      (r) => !r.isPostOffset121 && !r.dunningLocked && r.billCategory !== 'adjusted'
+    );
     const r030Post121 = r030All.filter((r) => r.isPostOffset121 || r.dunningLocked);
 
     const r030Sum =
