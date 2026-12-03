@@ -82,6 +82,50 @@ async function fetchGvizSheet(spreadsheetId: string, sheetName: string): Promise
 }
 
 const s = (v: unknown) => String(v ?? '').trim();
+
+/** Convert Google Sheets auto-parsed ISO date (e.g. "2569-11-29T17:00:00.000Z" or "2026-11-29T17:00:00.000Z") back to local Thai Date */
+function parseSheetDateValue(raw: string): Date | null {
+  const val = raw.trim();
+  if (!val) return null;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(val)) {
+    const d = new Date(val);
+    if (!isNaN(d.getTime())) {
+      // Shift to Asia/Bangkok (+07:00) using UTC getters
+      const bkk = new Date(d.getTime() + 7 * 3600 * 1000);
+      let y = bkk.getUTCFullYear();
+      if (y > 2400) y -= 543;
+      return new Date(y, bkk.getUTCMonth(), bkk.getUTCDate());
+    }
+  }
+  const dot = val.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (dot) {
+    let y = parseInt(dot[3], 10);
+    if (y > 2400) y -= 543;
+    return new Date(y, parseInt(dot[2], 10) - 1, parseInt(dot[1], 10));
+  }
+  return null;
+}
+
+function normalizeSheetDateDot(raw: string, fallback: string): string {
+  const d = parseSheetDateValue(raw);
+  if (!d) return raw || fallback;
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}.${mm}.${d.getFullYear()}`;
+}
+
+function normalizeSheetDateThai(rawThai: string, rawDot: string, fallback: string, shortYear = false): string {
+  const d = parseSheetDateValue(rawThai) || parseSheetDateValue(rawDot);
+  if (d && (/^\d{4}-\d{2}-\d{2}T/.test(rawThai.trim()) || !rawThai.trim())) {
+    const formatted = d.toLocaleDateString('th-TH', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+    return shortYear ? formatted.replace('25', '') : formatted;
+  }
+  return rawThai || fallback;
+}
 const toNum = (v: unknown) => {
   const n = Number(String(v ?? '').replace(/,/g, '').trim());
   return Number.isFinite(n) ? n : 0;
@@ -307,8 +351,8 @@ function mapHistory(rows: Record<string, unknown>[]): SnapshotHistoryPoint[] {
       const hasElecSplit = r.elecExistingAmt !== undefined && r.elecExistingAmt !== '';
       const hasOtherSplit = r.otherExistingAmt !== undefined && r.otherExistingAmt !== '';
       return {
-        roundDate: s(r.roundDate),
-        roundLabel: s(r.roundLabel) || s(r.roundDate),
+        roundDate: normalizeSheetDateDot(s(r.roundDate), s(r.roundDate)),
+        roundLabel: normalizeSheetDateThai(s(r.roundLabel), s(r.roundDate), s(r.roundDate), true),
         elecOverdueAmt,
         elecOverdueCA: toNum(r.elecOverdueCA),
         elecExistingAmt: hasElecSplit ? toNum(r.elecExistingAmt) : elecOverdueAmt,
@@ -362,9 +406,12 @@ export async function fetchStoreFromGoogleSheet(config: GoogleSheetConfig): Prom
     (raw.meta || []).map((r) => [s(r.key || Object.values(r)[0]), s(r.value || Object.values(r)[1])])
   );
 
+  const rawReportDate = metaMap.get('reportDate') || '';
+  const rawReportDateThai = metaMap.get('reportDateThai') || '';
+
   const current: DebtSnapshot = {
-    reportDate: metaMap.get('reportDate') || '23.11.2026',
-    reportDateThai: metaMap.get('reportDateThai') || '23 พ.ย. 2569',
+    reportDate: normalizeSheetDateDot(rawReportDate, '23.11.2026'),
+    reportDateThai: normalizeSheetDateThai(rawReportDateThai, rawReportDate, '23 พ.ย. 2569', false),
     generatedAt: new Date().toISOString(),
     zcanr030Summary: mapR030Summary(raw.r030Sum || []),
     zcanr030Overdue: mapR030Overdue(raw.r030Cur || []),
