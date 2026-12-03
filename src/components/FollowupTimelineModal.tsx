@@ -161,6 +161,9 @@ export function FollowupTimelineModal({
                 </span>
                 <span className="text-[11px] text-slate-500">
                   ผู้บันทึก: <strong className="text-slate-700">{employee.fullName}</strong> ({employee.employeeId})
+                  {employee.position && employee.position !== 'พนักงาน กฟภ.' && (
+                    <span className="ml-1 text-violet-700 font-semibold">• {employee.position}</span>
+                  )}
                 </span>
               </div>
 
