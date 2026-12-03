@@ -7,16 +7,35 @@
   }
 }
 
-/* 1. Visual Theme & Dot-Grid Ambient Background (PEA Royal Violet & Mint) */
+/* 1. Modern Corporate Tech Pastel Mesh Gradient + Abstract Tech Network Lines & Swirls */
 .pea-modern-bg {
-  background-color: #f8f9fc;
+  position: relative;
+  background-color: #fafbfd;
   background-image:
-    radial-gradient(at 0% 0%, rgba(221, 214, 254, 0.45) 0px, transparent 45%),
-    radial-gradient(at 100% 0%, rgba(167, 243, 208, 0.42) 0px, transparent 45%),
-    radial-gradient(at 50% 100%, rgba(254, 215, 170, 0.35) 0px, transparent 50%),
-    radial-gradient(#cbd5e1 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 20px 20px;
+    radial-gradient(ellipse 55% 65% at 0% 25%, rgba(221, 214, 254, 0.58) 0px, transparent 62%),
+    radial-gradient(ellipse 45% 55% at 10% 85%, rgba(233, 213, 255, 0.42) 0px, transparent 60%),
+    radial-gradient(ellipse 55% 65% at 100% 20%, rgba(167, 243, 208, 0.45) 0px, transparent 60%),
+    radial-gradient(ellipse 50% 60% at 95% 85%, rgba(186, 230, 253, 0.48) 0px, transparent 62%),
+    radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255, 255, 255, 0.92) 0px, transparent 70%);
   background-attachment: fixed;
+}
+
+.pea-modern-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.34;
+  filter: blur(0.6px);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Cg stroke='%238B5CF6' stroke-opacity='0.28' stroke-width='1.1'%3E%3Cpath d='M-80 140 C 120 40, 260 240, 420 120 C 520 45, 580 -20, 660 -60'/%3E%3Cpath d='M-100 220 C 90 120, 240 310, 390 190 C 480 120, 530 30, 610 -40'/%3E%3Cpath d='M-60 760 C 110 660, 220 820, 380 740 C 460 700, 510 780, 560 940'/%3E%3Ccircle cx='120' cy='105' r='3' fill='%238B5CF6' fill-opacity='0.35'/%3E%3Ccircle cx='280' cy='188' r='2.5' fill='%238B5CF6' fill-opacity='0.3'/%3E%3Ccircle cx='170' cy='735' r='3' fill='%238B5CF6' fill-opacity='0.3'/%3E%3Cline x1='120' y1='105' x2='280' y2='188' stroke-dasharray='4 6'/%3E%3C/g%3E%3Cg stroke='%2310B981' stroke-opacity='0.26' stroke-width='1.1'%3E%3Cpath d='M1520 120 C 1320 20, 1180 210, 1020 110 C 920 50, 860 -20, 780 -60'/%3E%3Cpath d='M1540 210 C 1340 130, 1210 290, 1060 190'/%3E%3Cpath d='M1520 740 C 1340 620, 1180 820, 1010 720 C 920 665, 860 760, 810 940'/%3E%3Ccircle cx='1320' cy='96' r='3' fill='%2310B981' fill-opacity='0.35'/%3E%3Ccircle cx='1165' cy='168' r='2.5' fill='%230EA5E9' fill-opacity='0.35'/%3E%3Ccircle cx='1260' cy='720' r='3' fill='%230EA5E9' fill-opacity='0.32'/%3E%3Cline x1='1320' y1='96' x2='1165' y2='168' stroke-dasharray='4 6'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.pea-modern-bg > * {
+  position: relative;
+  z-index: 1;
 }
 
 .tabular-nums {
