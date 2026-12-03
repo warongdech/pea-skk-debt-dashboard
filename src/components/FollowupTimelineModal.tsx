@@ -37,6 +37,7 @@ const STATUS_LIST: FollowupStatus[] = [
   'deposit_offset',
   'legal',
   'closed',
+  'other',
 ];
 
 function formatThaiDateTime(iso: string): string {

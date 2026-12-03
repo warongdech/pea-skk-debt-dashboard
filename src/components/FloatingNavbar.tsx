@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Cloud,
   FileSpreadsheet,
+  History,
   Home,
   LogIn,
   LogOut,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { EmployeeSession } from '../types/followup';
 
-export type MainPage = 'electricity' | 'other';
+export type MainPage = 'electricity' | 'other' | 'history';
 
 interface FloatingNavbarProps {
   activePage: MainPage;
@@ -115,6 +116,20 @@ export function FloatingNavbar({
             >
               <FileSpreadsheet className={`w-3.5 h-3.5 ${activePage === 'other' ? 'text-indigo-600' : ''}`} />
               <span>ลูกหนี้อื่น</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onPageChange('history')}
+              title="ค้นหาประวัติการติดตามหนี้ทั้งหมด (รวมหนี้ที่ปิดจบ/หายไปแล้ว)"
+              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                activePage === 'history'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <History className={`w-3.5 h-3.5 ${activePage === 'history' ? 'text-emerald-600' : ''}`} />
+              <span>ประวัติติดตาม</span>
             </button>
           </div>
 

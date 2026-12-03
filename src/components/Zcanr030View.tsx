@@ -179,13 +179,17 @@ export function Zcanr030View({
   const stats = useMemo(() => {
     const totalAmt = filtered.reduce((s, c) => s + c.overdueAmount, 0);
     const totalBills = filtered.reduce((s, c) => s + c.billCount, 0);
-    const govOnly = filtered.filter((c) => getCustomerGroup4(c.acctClass) === 'gov');
+    const adjustedOnly = filtered.filter((c) => c.billCategory === 'adjusted' || c.billCategory === 'mixed' || (c.adjustedAmount || 0) > 0);
+    const adjustedAmt = filtered.reduce((s, c) => s + (c.adjustedAmount || 0), 0);
+    const multi2 = filtered.filter((c) => c.billCount >= 2);
     const over1y = filtered.filter((c) => c.maxDaysOverdue > 365);
     return {
       totalAmt,
       totalBills,
-      govAmt: govOnly.reduce((s, c) => s + c.overdueAmount, 0),
-      govCount: govOnly.length,
+      adjustedAmt,
+      adjustedCount: adjustedOnly.length,
+      multi2Amt: multi2.reduce((s, c) => s + c.overdueAmount, 0),
+      multi2Count: multi2.length,
       over1yAmt: over1y.reduce((s, c) => s + c.overdueAmount, 0),
       over1yCount: over1y.length,
     };
@@ -359,59 +363,92 @@ export function Zcanr030View({
         </div>
       </div>
 
-      {/* COHESIVE GRADIENT KPI CARDS */}
+      {/* HIGH-CONTRAST GRAY KPI CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-violet-900 to-violet-700 shadow-md">
-          <div className="flex items-center justify-between text-violet-200 text-xs font-semibold">
-            <span>ยอดค่าไฟฟ้าค้างชำระ (ZCANR030)</span>
-            <Zap className="w-4 h-4" />
+        <div className="rounded-2xl p-5 bg-slate-100 border border-slate-200/90 shadow-xs">
+          <div className="flex items-center justify-between text-slate-600 text-xs font-bold">
+            <span>ยอดค่าไฟฟ้าค้างชำระรวม</span>
+            <Zap className="w-4 h-4 text-violet-700" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold">
+          <div className="mt-2 text-2xl font-extrabold text-slate-900">
             <AnimatedNumber value={stats.totalAmt} format="compact" prefix="฿" />
           </div>
-          <div className="mt-1 text-xs text-violet-200 tabular-nums">
+          <div className="mt-1 text-xs text-slate-600 tabular-nums">
             {formatInt(filtered.length)} ราย ({formatInt(stats.totalBills)} บิล)
           </div>
         </div>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-indigo-900 to-indigo-700 shadow-md">
-          <div className="flex items-center justify-between text-indigo-200 text-xs font-semibold">
-            <span>ลูกหนี้ราชการ</span>
-            <Building2 className="w-4 h-4" />
+        <button
+          type="button"
+          onClick={() => {
+            setBillTypeFilter(billTypeFilter === 'adjusted' ? 'ALL' : 'adjusted');
+            setPage(1);
+          }}
+          className={`rounded-2xl p-5 text-left border shadow-xs transition-all cursor-pointer ${
+            billTypeFilter === 'adjusted'
+              ? 'bg-slate-200 border-amber-500 ring-1 ring-amber-400'
+              : 'bg-slate-100 border-slate-200/90 hover:bg-slate-200/70'
+          }`}
+        >
+          <div className="flex items-center justify-between text-slate-600 text-xs font-bold">
+            <span>ค่าไฟฟ้าปรับปรุง (คลิกกรอง)</span>
+            <Building2 className="w-4 h-4 text-amber-600" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold">
-            <AnimatedNumber value={stats.govAmt} format="compact" prefix="฿" />
+          <div className="mt-2 text-2xl font-extrabold text-slate-900">
+            <AnimatedNumber value={stats.adjustedAmt} format="compact" prefix="฿" />
           </div>
-          <div className="mt-1 text-xs text-indigo-200 tabular-nums">
-            {formatInt(stats.govCount)} ราย
+          <div className="mt-1 text-xs text-slate-600 tabular-nums">
+            {formatInt(stats.adjustedCount)} ราย
           </div>
-        </div>
+        </button>
 
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-slate-900 to-slate-700 shadow-md">
-          <div className="flex items-center justify-between text-slate-300 text-xs font-semibold">
-            <span>ค่าไฟฟ้าค้างเกิน 1 ปี</span>
-            <AlertTriangle className="w-4 h-4" />
+        <button
+          type="button"
+          onClick={() => {
+            setQuickFilter(quickFilter === 'MULTI2' ? 'ALL' : 'MULTI2');
+            setPage(1);
+          }}
+          className={`rounded-2xl p-5 text-left border shadow-xs transition-all cursor-pointer ${
+            quickFilter === 'MULTI2'
+              ? 'bg-slate-200 border-violet-600 ring-1 ring-violet-400'
+              : 'bg-slate-100 border-slate-200/90 hover:bg-slate-200/70'
+          }`}
+        >
+          <div className="flex items-center justify-between text-slate-600 text-xs font-bold">
+            <span>ค้างตั้งแต่ 2 บิลขึ้นไป (คลิกกรอง)</span>
+            <Users className="w-4 h-4 text-indigo-700" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold">
+          <div className="mt-2 text-2xl font-extrabold text-slate-900">
+            <AnimatedNumber value={stats.multi2Amt} format="compact" prefix="฿" />
+          </div>
+          <div className="mt-1 text-xs text-slate-600 tabular-nums">
+            {formatInt(stats.multi2Count)} ราย
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setQuickFilter(quickFilter === 'OVER1Y' ? 'ALL' : 'OVER1Y');
+            setPage(1);
+          }}
+          className={`rounded-2xl p-5 text-left border shadow-xs transition-all cursor-pointer ${
+            quickFilter === 'OVER1Y'
+              ? 'bg-slate-200 border-rose-600 ring-1 ring-rose-400'
+              : 'bg-slate-100 border-slate-200/90 hover:bg-slate-200/70'
+          }`}
+        >
+          <div className="flex items-center justify-between text-slate-600 text-xs font-bold">
+            <span>ค่าไฟฟ้าค้างเกิน 1 ปี (คลิกกรอง)</span>
+            <AlertTriangle className="w-4 h-4 text-rose-600" />
+          </div>
+          <div className="mt-2 text-2xl font-extrabold text-rose-700">
             <AnimatedNumber value={stats.over1yAmt} format="compact" prefix="฿" />
           </div>
-          <div className="mt-1 text-xs text-slate-300 tabular-nums">
-            {formatInt(stats.over1yCount)} ราย
+          <div className="mt-1 text-xs text-slate-600 tabular-nums">
+            {formatInt(stats.over1yCount)} ราย • เฉลี่ย ฿{formatInt(filtered.length > 0 ? Math.round(stats.totalAmt / filtered.length) : 0)}/ราย
           </div>
-        </div>
-
-        <div className="rounded-2xl p-5 text-white bg-gradient-to-br from-purple-900 to-purple-700 shadow-md">
-          <div className="flex items-center justify-between text-purple-200 text-xs font-semibold">
-            <span>เฉลี่ยยอดค้างต่อราย</span>
-            <Users className="w-4 h-4" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold">
-            <AnimatedNumber value={stats.totalAmt / (filtered.length || 1)} format="thb" prefix="฿" decimals={0} />
-          </div>
-          <div className="mt-1 text-xs text-purple-200 tabular-nums">
-            เฉลี่ย {(stats.totalBills / (filtered.length || 1)).toFixed(1)} บิล/ราย
-          </div>
-        </div>
+        </button>
       </div>
 
       {/* AGING BAR CHART */}
@@ -633,52 +670,76 @@ export function Zcanr030View({
                   {isExpandable && isExpanded && (() => {
                     const parsedBills = c.billDetails
                       ? c.billDetails.split(';;').filter(Boolean).map((entry) => {
-                          const [month, dueDate, amtStr, daysStr, type] = entry.split('|');
+                          const [month, dueDate, amtStr, daysStr, type, docNo] = entry.split('|');
                           return {
                             month: month || '-',
                             dueDate: dueDate || '-',
                             amount: Number(amtStr) || 0,
                             days: Number(daysStr) || 0,
                             type: type || 'normal',
+                            docNo: docNo || '',
                           };
                         })
                       : [];
                     if (parsedBills.length > 0) {
-                      return parsedBills.map((b, idx) => (
-                        <tr key={`${c.ca}-bill-${idx}`} className="bg-slate-50/75 border-t border-slate-200/70 text-[11px]">
-                          <td className="py-2.5 px-3 pl-6 text-slate-400 font-mono">↳</td>
-                          <td className="py-2.5 px-3">
-                            <div className="font-semibold text-slate-700">{c.customerName}</div>
-                            <div className="text-[10px] text-slate-500 font-mono">
-                              CA: {c.ca} • บิลเดือน <strong className="text-violet-800">{b.month}</strong>
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
-                            <span
-                              className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                b.type === 'adjusted'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-slate-100 text-slate-600'
-                              }`}
-                            >
-                              {b.type === 'adjusted' ? 'ค่าไฟปรับปรุง' : 'ค่าไฟปกติ'}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-center text-slate-600 font-medium whitespace-nowrap">
-                            <div>บิล #{idx + 1}</div>
-                            <div className="text-[10px] text-slate-400 font-mono">{b.dueDate}</div>
-                          </td>
-                          <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-800 whitespace-nowrap">
-                            {formatTHB(b.amount)}
-                          </td>
-                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                            <span className="inline-flex px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-semibold tabular-nums">
-                              เกิน {formatInt(b.days)} วัน
-                            </span>
-                          </td>
-                          <td colSpan={2} className="py-2.5 px-3 text-right text-[10px] text-slate-400" />
-                        </tr>
-                      ));
+                      return parsedBills.map((b, idx) => {
+                        const billKey = b.docNo ? `R030:${c.ca}:${b.docNo}` : `R030:${c.ca}:B${idx + 1}`;
+                        return (
+                          <tr key={`${c.ca}-bill-${idx}`} className="bg-slate-50/75 border-t border-slate-200/70 text-[11px]">
+                            <td className="py-2.5 px-3 pl-6 text-slate-400 font-mono">↳</td>
+                            <td className="py-2.5 px-3">
+                              <div className="font-semibold text-slate-700">{c.customerName}</div>
+                              <div className="text-[10px] text-slate-500 font-mono">
+                                CA: {c.ca} • บิลเดือน <strong className="text-violet-800">{b.month}</strong>
+                                {b.docNo && <span className="ml-1.5 text-slate-400">Doc: {b.docNo}</span>}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              <span
+                                className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                  b.type === 'adjusted'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {b.type === 'adjusted' ? 'ค่าไฟปรับปรุง' : 'ค่าไฟปกติ'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-center text-slate-600 font-medium whitespace-nowrap">
+                              <div>บิล #{idx + 1}</div>
+                              <div className="text-[10px] text-slate-400 font-mono">{b.dueDate}</div>
+                            </td>
+                            <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-800 whitespace-nowrap">
+                              {formatTHB(b.amount)}
+                            </td>
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              <span className="inline-flex px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-semibold tabular-nums">
+                                เกิน {formatInt(b.days)} วัน
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3" />
+                            <td className="py-2.5 px-3">
+                              <FollowupCellButton
+                                latestNote={latestNoteMap.get(billKey) ?? latestNoteMap.get(`R030:${c.ca}`) ?? latestNoteMap.get(`CA:${c.ca}`)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenFollowup({
+                                    recordKey: billKey,
+                                    reportType: 'ZCANR030',
+                                    category: 'electricity',
+                                    ca: c.ca,
+                                    customerName: c.customerName,
+                                    officeCode: c.officeCode,
+                                    officeName: c.officeName,
+                                    amount: b.amount,
+                                    subLabel: `บิลเดือน ${b.month}${b.docNo ? ` (Doc: ${b.docNo})` : ''}`,
+                                  });
+                                }}
+                              />
+                            </td>
+                          </tr>
+                        );
+                      });
                     }
                     return (
                       <tr className="bg-violet-50/40">

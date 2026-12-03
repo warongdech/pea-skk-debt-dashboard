@@ -83,7 +83,7 @@ export function parseZcanr030Rows(
     string,
     Zcanr030OverdueCustomer & {
       _monthSet: Set<string>;
-      _bills: { month: string; dueDate: string; amount: number; days: number; type: string }[];
+      _bills: { month: string; dueDate: string; amount: number; days: number; type: string; docNo: string }[];
     }
   >();
 
@@ -163,12 +163,14 @@ export function parseZcanr030Rows(
       }
       const bm = formatThaiBillMonth(parseDate(r[17] || dueStr));
       if (bm) cRow._monthSet.add(bm);
+      const docNo = String(r[14] || r[16] || '').trim();
       cRow._bills.push({
         month: bm || dueStr || '-',
         dueDate: dueStr || '-',
         amount,
         days: daysOverdue,
         type: isAdjusted ? 'adjusted' : 'normal',
+        docNo,
       });
       cRow.billCount += 1;
       cRow.overdueAmount = Math.round((cRow.overdueAmount + amount) * 100) / 100;
@@ -205,7 +207,7 @@ export function parseZcanr030Rows(
         billDetails:
           sortedBills.length > 1
             ? sortedBills
-                .map((b) => `${b.month}|${b.dueDate}|${b.amount}|${b.days}|${b.type}`)
+                .map((b) => `${b.month}|${b.dueDate}|${b.amount}|${b.days}|${b.type}|${b.docNo}`)
                 .join(';;')
             : '',
       };
