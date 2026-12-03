@@ -11,6 +11,7 @@ import { FloatingNavbar, type MainPage } from './components/FloatingNavbar';
 import { ElectricityDashboard } from './components/ElectricityDashboard';
 import { OtherDebtDashboard } from './components/OtherDebtDashboard';
 import { FollowupHistoryView } from './components/FollowupHistoryView';
+import { Zcanr030View } from './components/Zcanr030View';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import { SapUploadModal } from './components/SapUploadModal';
 import { EmployeeLoginModal } from './components/EmployeeLoginModal';
@@ -347,6 +348,20 @@ export default function App() {
             latestNoteMap={latestNoteMap}
             onOpenFollowup={handleOpenFollowup}
           />
+        ) : activePage === 'adjusted' ? (
+          <div className="pt-4">
+            <Zcanr030View
+              customers={effectiveStore.current.zcanr030Overdue}
+              installmentPlans={effectiveStore.current.zcajr001Plans.filter((p) => p.category === 'electricity')}
+              reportDate={effectiveStore.current.reportDate}
+              initialPreset="adjusted"
+              selectedMainOffice={selectedMainOffice}
+              onSelectMainOffice={setSelectedMainOffice}
+              onBack={() => setActivePage('electricity')}
+              latestNoteMap={latestNoteMap}
+              onOpenFollowup={handleOpenFollowup}
+            />
+          </div>
         ) : activePage === 'other' ? (
           <OtherDebtDashboard
             key={`other-${homeKey}`}
@@ -371,7 +386,7 @@ export default function App() {
       <footer className="border-t border-slate-200/70 bg-white/60 backdrop-blur-sm py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div>
-            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.6.1</span>
+            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.7.0</span>
           </div>
           <div className="flex items-center gap-3">
             <span>แหล่งข้อมูล: {dataSourceLabel}</span>

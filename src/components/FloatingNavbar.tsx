@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { EmployeeSession } from '../types/followup';
 
-export type MainPage = 'electricity' | 'other' | 'history';
+export type MainPage = 'electricity' | 'adjusted' | 'other' | 'history';
 
 interface FloatingNavbarProps {
   activePage: MainPage;
@@ -88,27 +88,41 @@ export function FloatingNavbar({
             )}
           </button>
 
-          {/* 2 Main Reports Switcher */}
+          {/* 4 Main Reports Switcher */}
           <div className="hidden md:flex items-center gap-1 bg-slate-100/90 p-1 rounded-full border border-slate-200/60 shrink-0">
             <button
               type="button"
               onClick={() => onPageChange('electricity')}
-              title="รายงาน 1: ลูกหนี้ค่าไฟฟ้า (030 • 019 • 001)"
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              title="ลูกหนี้ค่าไฟฟ้าปกติ (030 • 019 • 001)"
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'electricity'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               <Zap className={`w-3.5 h-3.5 ${activePage === 'electricity' ? 'text-violet-600' : ''}`} />
-              <span>ลูกหนี้ค่าไฟฟ้า</span>
+              <span>ค่าไฟฟ้าปกติ</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onPageChange('adjusted')}
+              title="ลูกหนี้ค่าไฟฟ้าปรับปรุง (AJ / AA / AQ / AZ / 12010020)"
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                activePage === 'adjusted'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Zap className={`w-3.5 h-3.5 ${activePage === 'adjusted' ? 'text-amber-600' : ''}`} />
+              <span>ค่าไฟฟ้าปรับปรุง</span>
             </button>
 
             <button
               type="button"
               onClick={() => onPageChange('other')}
-              title="รายงาน 2: ลูกหนี้อื่น (054 • 001)"
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              title="ลูกหนี้อื่น (054 • 001)"
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'other'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-500 hover:text-slate-800'
@@ -122,7 +136,7 @@ export function FloatingNavbar({
               type="button"
               onClick={() => onPageChange('history')}
               title="ค้นหาประวัติการติดตามหนี้ทั้งหมด (รวมหนี้ที่ปิดจบ/หายไปแล้ว)"
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'history'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-500 hover:text-slate-800'

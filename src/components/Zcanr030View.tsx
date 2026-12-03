@@ -12,17 +12,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import type { AgingBucket, MainOfficeCode, Zcajr001Plan, Zcanr030OverdueCustomer } from '../types/debt';
+import type { MainOfficeCode, Zcajr001Plan, Zcanr030OverdueCustomer } from '../types/debt';
 import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { FOLLOWUP_STATUSES } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
@@ -44,24 +34,6 @@ interface Zcanr030ViewProps {
   latestNoteMap: Map<string, FollowupNote>;
   onOpenFollowup: (target: FollowupTarget) => void;
 }
-
-const OVERDUE_BUCKETS: AgingBucket[] = [
-  '1-30 วัน',
-  '31-60 วัน',
-  '61-90 วัน',
-  '91-180 วัน',
-  '181-365 วัน',
-  'เกิน 1 ปี',
-];
-
-const BUCKET_COLORS: Record<string, string> = {
-  '1-30 วัน': '#94A3B8',
-  '31-60 วัน': '#64748B',
-  '61-90 วัน': '#6366F1',
-  '91-180 วัน': '#7C3AED',
-  '181-365 วัน': '#5B21B6',
-  'เกิน 1 ปี': '#4C1D95',
-};
 
 type SortKey = 'officeName' | 'customerName' | 'billCount' | 'overdueAmount' | 'maxDaysOverdue';
 
@@ -89,7 +61,7 @@ export function Zcanr030View({
   const [group4, setGroup4] = useState<string[]>([]);
   const [accountScope, setAccountScope] = useState<'ACTIVE' | 'POST121'>('ACTIVE');
   const [billTypeFilter, setBillTypeFilter] = useState<'ALL' | 'normal' | 'adjusted'>('ALL');
-  const [quickFilter, setQuickFilter] = useState<'ALL' | 'MULTI2' | 'OVER1Y' | 'HAS_INST'>('ALL');
+  const [quickFilter, setQuickFilter] = useState<'ALL' | 'OVERDUE30' | 'MULTI2' | 'OVER1Y' | 'HAS_INST'>('ALL');
   const [expandedCas, setExpandedCas] = useState<Record<string, boolean>>({});
   const toggleCaExpand = (ca: string) => setExpandedCas((prev) => ({ ...prev, [ca]: !prev[ca] }));
   const [followupFilter, setFollowupFilter] = useState<string[]>([]);
@@ -151,6 +123,7 @@ export function Zcanr030View({
       if (group4.length > 0 && !group4.includes(getCustomerGroup4(c.acctClass))) return false;
       if (billTypeFilter === 'normal' && c.billCategory === 'adjusted') return false;
       if (billTypeFilter === 'adjusted' && c.billCategory !== 'adjusted' && c.billCategory !== 'mixed') return false;
+      if (quickFilter === 'OVERDUE30' && c.maxDaysOverdue <= 30) return false;
       if (quickFilter === 'MULTI2' && c.billCount < 2) return false;
       if (quickFilter === 'OVER1Y' && c.maxDaysOverdue <= 365) return false;
       if (quickFilter === 'HAS_INST' && !c.hasInstallment && !planByCa.has(c.ca)) return false;
@@ -179,35 +152,20 @@ export function Zcanr030View({
   const stats = useMemo(() => {
     const totalAmt = filtered.reduce((s, c) => s + c.overdueAmount, 0);
     const totalBills = filtered.reduce((s, c) => s + c.billCount, 0);
-    const adjustedOnly = filtered.filter((c) => c.billCategory === 'adjusted' || c.billCategory === 'mixed' || (c.adjustedAmount || 0) > 0);
-    const adjustedAmt = filtered.reduce((s, c) => s + (c.adjustedAmount || 0), 0);
+    const overdue30 = filtered.filter((c) => c.maxDaysOverdue > 30);
     const multi2 = filtered.filter((c) => c.billCount >= 2);
     const over1y = filtered.filter((c) => c.maxDaysOverdue > 365);
     return {
       totalAmt,
       totalBills,
-      adjustedAmt,
-      adjustedCount: adjustedOnly.length,
+      overdue30Amt: overdue30.reduce((s, c) => s + c.overdueAmount, 0),
+      overdue30Count: overdue30.length,
       multi2Amt: multi2.reduce((s, c) => s + c.overdueAmount, 0),
       multi2Count: multi2.length,
       over1yAmt: over1y.reduce((s, c) => s + c.overdueAmount, 0),
       over1yCount: over1y.length,
     };
   }, [filtered]);
-
-  const agingChart = useMemo(
-    () =>
-      OVERDUE_BUCKETS.map((b) => {
-        const sub = filtered.filter((c) => c.agingBucket === b);
-        return {
-          bucket: b,
-          amount: Math.round(sub.reduce((s, c) => s + c.overdueAmount, 0) * 100) / 100,
-          count: sub.length,
-          color: BUCKET_COLORS[b],
-        };
-      }),
-    [filtered]
-  );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -244,22 +202,130 @@ export function Zcanr030View({
 
   return (
     <div className="space-y-6 pb-16 pt-2 animate-fade-up">
-      {/* PILL FILTER BAR */}
-      <div className="glass-card rounded-3xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            กลับภาพรวมลูกหนี้ค่าไฟ
-          </button>
+      {/* TOP HEADER BAR WITH CLEAR BACK BUTTON */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-2 rounded-full bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition-all cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          กลับภาพรวมลูกหนี้ค่าไฟฟ้า
+        </button>
 
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-bold text-slate-700">
+            {billTypeFilter === 'adjusted' ? 'ลูกหนี้ค่าไฟฟ้าปรับปรุง' : 'ลูกหนี้ค่าไฟฟ้า (ZCANR030)'}
+          </span>
+        </div>
+      </div>
+
+      {/* COMPACT INTERACTIVE GRAY KPI CARDS */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setQuickFilter('ALL');
+            setPage(1);
+          }}
+          className={`rounded-2xl p-3.5 text-left border transition-all cursor-pointer ${
+            quickFilter === 'ALL'
+              ? 'bg-slate-200/90 border-slate-900 ring-1 ring-slate-900 shadow-xs'
+              : 'bg-slate-100 border-slate-200 hover:bg-slate-200/60'
+          }`}
+        >
+          <div className="flex items-center justify-between text-slate-600 text-[11px] font-bold">
+            <span>ยอดค่าไฟฟ้าค้างชำระรวม</span>
+            <Zap className="w-3.5 h-3.5 text-slate-700" />
+          </div>
+          <div className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums">
+            <AnimatedNumber value={stats.totalAmt} format="compact" prefix="฿" />
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
+            {formatInt(filtered.length)} ราย ({formatInt(stats.totalBills)} บิล)
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setQuickFilter(quickFilter === 'OVERDUE30' ? 'ALL' : 'OVERDUE30');
+            setPage(1);
+          }}
+          className={`rounded-2xl p-3.5 text-left border transition-all cursor-pointer ${
+            quickFilter === 'OVERDUE30'
+              ? 'bg-slate-200/90 border-amber-600 ring-1 ring-amber-500 shadow-xs'
+              : 'bg-slate-100 border-slate-200 hover:bg-slate-200/60'
+          }`}
+        >
+          <div className="flex items-center justify-between text-slate-600 text-[11px] font-bold">
+            <span>ค้างชำระเกินกำหนด (&gt;30 วัน)</span>
+            <Building2 className="w-3.5 h-3.5 text-amber-600" />
+          </div>
+          <div className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums">
+            <AnimatedNumber value={stats.overdue30Amt} format="compact" prefix="฿" />
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
+            {formatInt(stats.overdue30Count)} ราย
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setQuickFilter(quickFilter === 'MULTI2' ? 'ALL' : 'MULTI2');
+            setPage(1);
+          }}
+          className={`rounded-2xl p-3.5 text-left border transition-all cursor-pointer ${
+            quickFilter === 'MULTI2'
+              ? 'bg-slate-200/90 border-violet-700 ring-1 ring-violet-600 shadow-xs'
+              : 'bg-slate-100 border-slate-200 hover:bg-slate-200/60'
+          }`}
+        >
+          <div className="flex items-center justify-between text-slate-600 text-[11px] font-bold">
+            <span>ค้างชำระตั้งแต่ 2 บิลขึ้นไป</span>
+            <Users className="w-3.5 h-3.5 text-indigo-700" />
+          </div>
+          <div className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums">
+            <AnimatedNumber value={stats.multi2Amt} format="compact" prefix="฿" />
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
+            {formatInt(stats.multi2Count)} ราย
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setQuickFilter(quickFilter === 'OVER1Y' ? 'ALL' : 'OVER1Y');
+            setPage(1);
+          }}
+          className={`rounded-2xl p-3.5 text-left border transition-all cursor-pointer ${
+            quickFilter === 'OVER1Y'
+              ? 'bg-slate-200/90 border-rose-600 ring-1 ring-rose-500 shadow-xs'
+              : 'bg-slate-100 border-slate-200 hover:bg-slate-200/60'
+          }`}
+        >
+          <div className="flex items-center justify-between text-slate-600 text-[11px] font-bold">
+            <span>ค้างนานเกิน 1 ปี</span>
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+          </div>
+          <div className="mt-1 text-xl font-extrabold text-rose-700 tabular-nums">
+            <AnimatedNumber value={stats.over1yAmt} format="compact" prefix="฿" />
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
+            {formatInt(stats.over1yCount)} ราย
+          </div>
+        </button>
+      </div>
+
+      {/* SORTABLE CUSTOMER-LEVEL TABLE WITH INTEGRATED FILTERS */}
+      <div className="glass-card rounded-3xl overflow-hidden">
+        <div className="p-4 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center gap-2">
           <select
             value={selectedMainOffice}
             onChange={(e) => onSelectMainOffice(e.target.value as 'ALL' | MainOfficeCode)}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
+            className="rounded-full bg-white border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
           >
             <option value="ALL">ทุก กฟฟ. (D051–D053)</option>
             <option value="D051">D051 กฟจ.สกลนคร (6 สาขา)</option>
@@ -275,7 +341,7 @@ export function Zcanr030View({
               setPage(1);
             }}
             placeholder="ทุกสาขาในกลุ่ม"
-            className="min-w-[170px]"
+            className="min-w-[155px]"
           />
 
           <MultiSelectDropdown
@@ -291,7 +357,7 @@ export function Zcanr030View({
               setPage(1);
             }}
             placeholder="ทุกประเภท (4 กลุ่ม)"
-            className="min-w-[165px]"
+            className="min-w-[155px]"
           />
 
           <select
@@ -300,7 +366,7 @@ export function Zcanr030View({
               setBillTypeFilter(e.target.value as 'ALL' | 'normal' | 'adjusted');
               setPage(1);
             }}
-            className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700"
+            className="rounded-full bg-white border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
           >
             <option value="ALL">ค่าไฟปกติ + ปรับปรุง</option>
             <option value="normal">เฉพาะค่าไฟฟ้าปกติ</option>
@@ -313,7 +379,7 @@ export function Zcanr030View({
               setAccountScope(e.target.value as 'ACTIVE' | 'POST121');
               setPage(1);
             }}
-            className="rounded-full bg-violet-50 border border-violet-200 px-3.5 py-2 text-xs font-semibold text-violet-900"
+            className="rounded-full bg-violet-50 border border-violet-200 px-3 py-1.5 text-xs font-semibold text-violet-900"
           >
             <option value="ACTIVE">ลูกหนี้ค่าไฟฟ้า (ไม่รวมบัญชี 121)</option>
             <option value="POST121">แยกดูบัญชี 121 / โอนหักแล้ว (ล็อค X)</option>
@@ -331,149 +397,11 @@ export function Zcanr030View({
               setPage(1);
             }}
             placeholder="ทุกสถานะบันทึกติดตาม"
-            className="min-w-[180px]"
+            className="min-w-[165px]"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-full">
-          {(
-            [
-              { id: 'ALL', label: 'ทั้งหมด' },
-              { id: 'MULTI2', label: 'ค้าง ≥2 บิล' },
-              { id: 'OVER1Y', label: 'ค้าง >1 ปี' },
-              { id: 'HAS_INST', label: 'มีแผนผ่อนพ่วง' },
-            ] as const
-          ).map((seg) => (
-            <button
-              key={seg.id}
-              type="button"
-              onClick={() => {
-                setQuickFilter(seg.id);
-                setPage(1);
-              }}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                quickFilter === seg.id
-                  ? 'bg-violet-800 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {seg.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* HIGH-CONTRAST GRAY KPI CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl p-5 bg-slate-100 border border-slate-200/90 shadow-xs">
-          <div className="flex items-center justify-between text-slate-600 text-xs font-bold">
-            <span>ยอดค่าไฟฟ้าค้างชำระรวม</span>
-            <Zap className="w-4 h-4 text-violet-700" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold text-slate-900">
-            <AnimatedNumber value={stats.totalAmt} format="compact" prefix="฿" />
-          </div>
-          <div className="mt-1 text-xs text-slate-600 tabular-nums">
-            {formatInt(filtered.length)} ราย ({formatInt(stats.totalBills)} บิล)
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setBillTypeFilter(billTypeFilter === 'adjusted' ? 'ALL' : 'adjusted');
-            setPage(1);
-          }}
-          className={`rounded-2xl p-5 text-left border shadow-xs transition-all cursor-pointer ${
-            billTypeFilter === 'adjusted'
-              ? 'bg-slate-200 border-amber-500 ring-1 ring-amber-400'
-              : 'bg-slate-100 border-slate-200/90 hover:bg-slate-200/70'
-          }`}
-        >
-          <div className="flex items-center justify-between text-slate-600 text-xs font-bold">
-            <span>ค่าไฟฟ้าปรับปรุง (คลิกกรอง)</span>
-            <Building2 className="w-4 h-4 text-amber-600" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold text-slate-900">
-            <AnimatedNumber value={stats.adjustedAmt} format="compact" prefix="฿" />
-          </div>
-          <div className="mt-1 text-xs text-slate-600 tabular-nums">
-            {formatInt(stats.adjustedCount)} ราย
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setQuickFilter(quickFilter === 'MULTI2' ? 'ALL' : 'MULTI2');
-            setPage(1);
-          }}
-          className={`rounded-2xl p-5 text-left border shadow-xs transition-all cursor-pointer ${
-            quickFilter === 'MULTI2'
-              ? 'bg-slate-200 border-violet-600 ring-1 ring-violet-400'
-              : 'bg-slate-100 border-slate-200/90 hover:bg-slate-200/70'
-          }`}
-        >
-          <div className="flex items-center justify-between text-slate-600 text-xs font-bold">
-            <span>ค้างตั้งแต่ 2 บิลขึ้นไป (คลิกกรอง)</span>
-            <Users className="w-4 h-4 text-indigo-700" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold text-slate-900">
-            <AnimatedNumber value={stats.multi2Amt} format="compact" prefix="฿" />
-          </div>
-          <div className="mt-1 text-xs text-slate-600 tabular-nums">
-            {formatInt(stats.multi2Count)} ราย
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setQuickFilter(quickFilter === 'OVER1Y' ? 'ALL' : 'OVER1Y');
-            setPage(1);
-          }}
-          className={`rounded-2xl p-5 text-left border shadow-xs transition-all cursor-pointer ${
-            quickFilter === 'OVER1Y'
-              ? 'bg-slate-200 border-rose-600 ring-1 ring-rose-400'
-              : 'bg-slate-100 border-slate-200/90 hover:bg-slate-200/70'
-          }`}
-        >
-          <div className="flex items-center justify-between text-slate-600 text-xs font-bold">
-            <span>ค่าไฟฟ้าค้างเกิน 1 ปี (คลิกกรอง)</span>
-            <AlertTriangle className="w-4 h-4 text-rose-600" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold text-rose-700">
-            <AnimatedNumber value={stats.over1yAmt} format="compact" prefix="฿" />
-          </div>
-          <div className="mt-1 text-xs text-slate-600 tabular-nums">
-            {formatInt(stats.over1yCount)} ราย • เฉลี่ย ฿{formatInt(filtered.length > 0 ? Math.round(stats.totalAmt / filtered.length) : 0)}/ราย
-          </div>
-        </button>
-      </div>
-
-      {/* AGING BAR CHART */}
-      <div className="glass-card rounded-3xl p-5">
-        <h3 className="text-sm font-bold text-slate-900 mb-3">การกระจายยอดค่าไฟฟ้าค้างชำระตามช่วงอายุหนี้</h3>
-        <div className="h-52">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={agingChart} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} />
-              <YAxis tickFormatter={(v) => formatCompactTHB(v)} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v) => `฿${formatTHB(Number(v ?? 0))}`} />
-              <Bar dataKey="amount" name="ยอดค้างชำระ (บาท)" radius={[8, 8, 0, 0]}>
-                {agingChart.map((entry) => (
-                  <Cell key={entry.bucket} fill={entry.color} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* SORTABLE CUSTOMER-LEVEL TABLE */}
-      <div className="glass-card rounded-3xl overflow-hidden">
-        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100">
+        <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100">
           <div className="relative flex-1 max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -595,14 +523,9 @@ export function Zcanr030View({
                           รวม {c.billCount} บิล ({isExpanded ? 'คลิกเพื่อยุบ' : 'คลิกเพื่อขยาย'})
                         </span>
                       ) : (
-                        <div>
-                          <div>{c.billCount}</div>
-                          {(c.billMonths || c.oldestDueDate) && (
-                            <div className="text-[10px] font-medium text-violet-700 whitespace-nowrap mt-0.5">
-                              {c.billMonths || c.oldestDueDate}
-                            </div>
-                          )}
-                        </div>
+                        <span className="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold whitespace-nowrap">
+                          {c.billMonths || c.oldestDueDate || '-'}
+                        </span>
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">
