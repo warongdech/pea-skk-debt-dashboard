@@ -151,8 +151,14 @@ export function Zcanr030View({
     });
   }, [customers, accountScope, selectedMainOffice, subOffice, group4, billTypeFilter, quickFilter, followupFilter, search, latestNoteMap, planByCa, sortKey, sortDir]);
 
+  const getDisplayAmount = (c: Zcanr030OverdueCustomer) => {
+    if (billTypeFilter === 'adjusted') return c.adjustedAmount && c.adjustedAmount > 0 ? c.adjustedAmount : c.overdueAmount;
+    if (billTypeFilter === 'normal') return c.normalAmount && c.normalAmount > 0 ? c.normalAmount : c.overdueAmount;
+    return c.overdueAmount;
+  };
+
   const stats = useMemo(() => {
-    const totalAmt = filtered.reduce((s, c) => s + c.overdueAmount, 0);
+    const totalAmt = filtered.reduce((s, c) => s + getDisplayAmount(c), 0);
     const totalBills = filtered.reduce((s, c) => s + c.billCount, 0);
     const overdue30 = filtered.filter((c) => c.maxDaysOverdue > 30);
     const multi2 = filtered.filter((c) => c.billCount >= 2);
@@ -160,14 +166,14 @@ export function Zcanr030View({
     return {
       totalAmt,
       totalBills,
-      overdue30Amt: overdue30.reduce((s, c) => s + c.overdueAmount, 0),
+      overdue30Amt: overdue30.reduce((s, c) => s + getDisplayAmount(c), 0),
       overdue30Count: overdue30.length,
-      multi2Amt: multi2.reduce((s, c) => s + c.overdueAmount, 0),
+      multi2Amt: multi2.reduce((s, c) => s + getDisplayAmount(c), 0),
       multi2Count: multi2.length,
-      over1yAmt: over1y.reduce((s, c) => s + c.overdueAmount, 0),
+      over1yAmt: over1y.reduce((s, c) => s + getDisplayAmount(c), 0),
       over1yCount: over1y.length,
     };
-  }, [filtered]);
+  }, [filtered, billTypeFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -531,7 +537,7 @@ export function Zcanr030View({
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">
-                      {formatTHB(c.overdueAmount)}
+                      {formatTHB(getDisplayAmount(c))}
                     </td>
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
                       <span
@@ -594,17 +600,21 @@ export function Zcanr030View({
                   </tr>
                   {isExpandable && isExpanded && (() => {
                     const parsedBills = c.billDetails
-                      ? c.billDetails.split(';;').filter(Boolean).map((entry) => {
-                          const [month, dueDate, amtStr, daysStr, type, docNo] = entry.split('|');
-                          return {
-                            month: month || '-',
-                            dueDate: dueDate || '-',
-                            amount: Number(amtStr) || 0,
-                            days: Number(daysStr) || 0,
-                            type: type || 'normal',
-                            docNo: docNo || '',
-                          };
-                        })
+                      ? c.billDetails
+                          .split(';;')
+                          .filter(Boolean)
+                          .map((entry) => {
+                            const [month, dueDate, amtStr, daysStr, type, docNo] = entry.split('|');
+                            return {
+                              month: month || '-',
+                              dueDate: dueDate || '-',
+                              amount: Number(amtStr) || 0,
+                              days: Number(daysStr) || 0,
+                              type: type || 'normal',
+                              docNo: docNo || '',
+                            };
+                          })
+                          .filter((b) => billTypeFilter === 'ALL' || b.type === billTypeFilter)
                       : [];
                     if (parsedBills.length > 0) {
                       return parsedBills.map((b, idx) => {
