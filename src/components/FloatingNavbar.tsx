@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { EmployeeSession } from '../types/followup';
 
-export type MainPage = 'electricity' | 'normal' | 'adjusted' | 'other' | 'history';
+export type MainPage = 'electricity' | 'normal' | 'adjusted' | 'other' | 'other1291' | 'history';
 
 interface FloatingNavbarProps {
   activePage: MainPage;
@@ -135,7 +135,7 @@ export function FloatingNavbar({
             <button
               type="button"
               onClick={() => onPageChange('other')}
-              title="ลูกหนี้อื่น (054 • 001)"
+              title="ลูกหนี้อื่นตามคำร้อง Y1–Y4 / ละเมิด / ไม่มีคำร้อง (054 • 001)"
               className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'other'
                   ? 'bg-white text-slate-900 shadow-sm'
@@ -143,7 +143,21 @@ export function FloatingNavbar({
               }`}
             >
               <FileSpreadsheet className={`w-3.5 h-3.5 ${activePage === 'other' ? 'text-indigo-600' : ''}`} />
-              <span>ลูกหนี้อื่น</span>
+              <span>ลูกหนี้อื่น (Y1–Y4)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onPageChange('other1291')}
+              title="บัญชี 12910030 ลูกหนี้อื่นจากการใช้กระแสไฟฟ้า"
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                activePage === 'other1291'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <FileSpreadsheet className={`w-3.5 h-3.5 ${activePage === 'other1291' ? 'text-sky-600' : ''}`} />
+              <span>12910030</span>
             </button>
 
             <button

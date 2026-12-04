@@ -26,6 +26,12 @@ import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
 import { computeOtherDebtDelta } from '../utils/deltaEngine';
 import { formatCompactTHB, formatInt, formatPct, formatTHB } from '../utils/format';
+import {
+  classifyN054Activity,
+  GENERAL_ACTIVITY_ORDER,
+  N054_ACTIVITY_META,
+  type N054ActivityGroup,
+} from '../utils/n054Classifier';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
 import { RoundHistoryTrendCard } from './RoundHistoryTrendCard';
@@ -42,6 +48,7 @@ interface OtherDebtDashboardProps {
   followupNotes: FollowupNote[];
   latestNoteMap: Map<string, FollowupNote>;
   onOpenFollowup: (target: FollowupTarget) => void;
+  onOpen1291?: () => void;
 }
 
 type SubView = 'overview' | 'zcanr054' | 'zcajr001';
@@ -53,12 +60,21 @@ export function OtherDebtDashboard({
   followupNotes,
   latestNoteMap,
   onOpenFollowup,
+  onOpen1291,
 }: OtherDebtDashboardProps) {
   const [subView, setSubView] = useState<SubView>('overview');
   const [preset, setPreset] = useState<string | undefined>(undefined);
   const [officePreset, setOfficePreset] = useState<string | undefined>(undefined);
 
   const cur = store.current;
+  const generalN54 = useMemo(
+    () => cur.zcanr054.filter((r) => r.controlAcctCode !== '12910030'),
+    [cur.zcanr054]
+  );
+  const only1291N54 = useMemo(
+    () => cur.zcanr054.filter((r) => r.controlAcctCode === '12910030'),
+    [cur.zcanr054]
+  );
   const otherPlans = useMemo(
     () => cur.zcajr001Plans.filter((p) => p.category === 'other'),
     [cur.zcajr001Plans]
@@ -67,18 +83,22 @@ export function OtherDebtDashboard({
   const waterfall = useMemo(
     () =>
       computeOtherDebtDelta(
-        cur.zcanr054,
-        store.previous ? store.previous.zcanr054 : null,
+        generalN54,
+        store.previous ? store.previous.zcanr054.filter((r) => r.controlAcctCode !== '12910030') : null,
         selectedMainOffice
       ),
-    [cur.zcanr054, store.previous, selectedMainOffice]
+    [generalN54, store.previous, selectedMainOffice]
   );
 
   const metrics = useMemo(() => {
     const n54 =
       selectedMainOffice === 'ALL'
-        ? cur.zcanr054
-        : cur.zcanr054.filter((r) => r.mainCode === selectedMainOffice);
+        ? generalN54
+        : generalN54.filter((r) => r.mainCode === selectedMainOffice);
+    const n54_1291 =
+      selectedMainOffice === 'ALL'
+        ? only1291N54
+        : only1291N54.filter((r) => r.mainCode === selectedMainOffice);
     const j01 =
       selectedMainOffice === 'ALL'
         ? otherPlans
@@ -97,6 +117,20 @@ export function OtherDebtDashboard({
     const violation = n54.filter((r) => r.controlAcctCode === '12010030').reduce((s, r) => s + r.amount, 0);
     const miscOther = Math.max(0, n54Total - tradeOther - violation);
 
+    const activityStats = GENERAL_ACTIVITY_ORDER.map((grp) => {
+      const rows = n54.filter((r) => classifyN054Activity(r) === grp);
+      const amt = rows.reduce((s, r) => s + r.amount, 0);
+      const over60 = N054_ACTIVITY_META[grp].has60DayRule
+        ? rows.filter((r) => r.daysOverdue > 60).length
+        : 0;
+      return {
+        ...N054_ACTIVITY_META[grp],
+        count: rows.length,
+        amount: amt,
+        over60Count: over60,
+      };
+    });
+
     return {
       n54Total,
       n54Count: n54.length,
@@ -111,10 +145,13 @@ export function OtherDebtDashboard({
       tradeOther,
       violation,
       miscOther,
+      activityStats,
+      n1291Count: n54_1291.length,
+      n1291Amt: n54_1291.reduce((s, r) => s + r.amount, 0),
     };
-  }, [cur.zcanr054, otherPlans, selectedMainOffice]);
+  }, [generalN54, only1291N54, otherPlans, selectedMainOffice]);
 
-  // Dedicated D051 / D052 / D053 comparison chart data
+  // Dedicated D051 / D052 / D053 comparison chart data (excluding 12910030)
   const mainOfficeChartData = useMemo(() => {
     const groups: { code: MainOfficeCode; label: string }[] = [
       { code: 'D051', label: 'D051 กฟจ.สกลนคร (6 สาขา)' },
@@ -122,7 +159,7 @@ export function OtherDebtDashboard({
       { code: 'D053', label: 'D053 พรรณานิคม (2 สาขา)' },
     ];
     return groups.map((g) => {
-      const n54 = cur.zcanr054.filter((r) => r.mainCode === g.code);
+      const n54 = generalN54.filter((r) => r.mainCode === g.code);
       const total = n54.reduce((s, r) => s + r.amount, 0);
       const over1y = n54.filter((r) => r.daysOverdue > 365).reduce((s, r) => s + r.amount, 0);
       const violation = n54.filter((r) => r.controlAcctCode === '12010030').reduce((s, r) => s + r.amount, 0);
@@ -133,7 +170,7 @@ export function OtherDebtDashboard({
         violation: Math.round(violation),
       };
     });
-  }, [cur.zcanr054]);
+  }, [generalN54]);
 
   const officeRows = useMemo(() => {
     const codes = Object.keys(OFFICE_MAP).filter(
@@ -141,7 +178,7 @@ export function OtherDebtDashboard({
     );
     return codes.map((code) => {
       const meta = OFFICE_MAP[code];
-      const n54 = cur.zcanr054.filter((r) => r.officeCode === code);
+      const n54 = generalN54.filter((r) => r.officeCode === code);
       const j01 = otherPlans.filter((p) => p.officeCode === code);
       const n54Amt = n54.reduce((s, r) => s + r.amount, 0);
       const over1yAmt = n54.filter((r) => r.daysOverdue > 365).reduce((s, r) => s + r.amount, 0);
@@ -464,6 +501,55 @@ export function OtherDebtDashboard({
             <span className="inline-flex items-center gap-1">เปิดดู <ArrowRight className="w-3.5 h-3.5" /></span>
           </div>
         </button>
+      </section>
+
+        {/* 6 ACTIVITY CARDS (Y1-Y4, ละเมิด 8*, ไม่มีคำร้อง) + แยกบัญชี 12910030 */}
+      <section className="glass-card rounded-3xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              แยกตามประเภทกิจกรรม (ใบคำร้อง Y1–Y4 / ค่าละเมิด 8* / ไม่มีคำร้อง)
+            </h2>
+            <p className="text-xs text-slate-500">
+              แยกบัญชี 12910030 ออกไปต่างหากแล้ว — คลิกแต่ละประเภทเพื่อเจาะลึกรายการและติดตามเกณฑ์กลับรายการ 60 วัน
+            </p>
+          </div>
+          {onOpen1291 && (
+            <button
+              type="button"
+              onClick={onOpen1291}
+              className="inline-flex items-center gap-2 rounded-full bg-sky-700 hover:bg-sky-800 text-white px-4 py-2 text-xs font-bold shadow-xs cursor-pointer shrink-0"
+            >
+              <span>เปิดหน้าต่างบัญชี 12910030 ({formatInt(metrics.n1291Count)} รายการ • ฿{formatCompactTHB(metrics.n1291Amt)})</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          {metrics.activityStats.map((act: { id: N054ActivityGroup; shortLabel: string; ruleLabel: string; has60DayRule: boolean; count: number; amount: number; over60Count: number }) => (
+            <button
+              key={act.id}
+              type="button"
+              onClick={() => jump('zcanr054', `act:${act.id}`)}
+              className="rounded-2xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 p-3.5 text-left transition-all cursor-pointer flex flex-col justify-between"
+            >
+              <div>
+                <div className="text-[11px] font-bold text-slate-700">{act.shortLabel}</div>
+                <div className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
+                  ฿{formatCompactTHB(act.amount)}
+                </div>
+                <div className="text-[11px] text-slate-600 tabular-nums">{formatInt(act.count)} รายการ</div>
+              </div>
+              <div className="mt-2 pt-2 border-t border-slate-200/80 flex items-center justify-between text-[10px]">
+                <span className="text-slate-500">{act.ruleLabel}</span>
+                {act.has60DayRule && act.over60Count > 0 && (
+                  <span className="font-bold text-rose-700">&gt;60วัน: {act.over60Count}</span>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
       </section>
 
       {/* DEDICATED D051 / D052 / D053 COMPARISON CHART */}

@@ -28,12 +28,19 @@ import { FOLLOWUP_STATUSES } from '../types/followup';
 import { OFFICE_MAP } from '../types/debt';
 import { MultiSelectDropdown } from './MultiSelectDropdown';
 import { formatCompactTHB, formatInt, formatTHB } from '../utils/format';
+import {
+  classifyN054Activity,
+  GENERAL_ACTIVITY_ORDER,
+  isOver60DaysReversalRisk,
+  N054_ACTIVITY_META,
+} from '../utils/n054Classifier';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
 import { FollowupCellButton } from './FollowupCellButton';
 import { PaginationBar } from './PaginationBar';
 
 interface Zcanr054ViewProps {
+  scope?: 'general' | '12910030';
   items: Zcanr054Item[];
   installmentPlans: Zcajr001Plan[];
   reportDate: string;
@@ -67,6 +74,7 @@ const AGING_COLORS: Record<AgingBucket, string> = {
 };
 
 export function Zcanr054View({
+  scope = 'general',
   items,
   installmentPlans,
   reportDate,
@@ -79,7 +87,8 @@ export function Zcanr054View({
   onOpenFollowup,
 }: Zcanr054ViewProps) {
   const [subOffice, setSubOffice] = useState<string[]>(initialOffice ? [initialOffice] : []);
-  const [agingFilter, setAgingFilter] = useState<'ALL' | 'OVER1Y' | 'OVER90' | 'LOCKED'>('ALL');
+  const [agingFilter, setAgingFilter] = useState<'ALL' | 'OVER1Y' | 'OVER90' | 'REV60' | 'LOCKED'>('ALL');
+  const [activityFilter, setActivityFilter] = useState<string[]>([]);
   const [controlAcct, setControlAcct] = useState<string[]>([]);
   const [followupFilter, setFollowupFilter] = useState<string[]>([]);
   const [search, setSearch] = useState('');
@@ -111,6 +120,10 @@ export function Zcanr054View({
   useEffect(() => {
     if (initialPreset === 'over1y') setAgingFilter('OVER1Y');
     else if (initialPreset === 'locked') setAgingFilter('LOCKED');
+    else if (initialPreset === 'violation') setActivityFilter(['VIOLATION']);
+    else if (initialPreset?.startsWith('act:')) {
+      setActivityFilter([initialPreset.slice(4)]);
+    }
     setPage(1);
   }, [initialPreset]);
 
@@ -119,13 +132,21 @@ export function Zcanr054View({
     setPage(1);
   }, [selectedMainOffice]);
 
+  const scopedItems = useMemo(
+    () =>
+      scope === '12910030'
+        ? items.filter((r) => r.controlAcctCode === '12910030')
+        : items.filter((r) => r.controlAcctCode !== '12910030'),
+    [items, scope]
+  );
+
   const controlAccts = useMemo(() => {
     const map = new Map<string, string>();
-    for (const r of items) {
+    for (const r of scopedItems) {
       if (r.controlAcctCode) map.set(r.controlAcctCode, r.controlAcctName);
     }
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [items]);
+  }, [scopedItems]);
 
   const officeOptions = useMemo(
     () =>
@@ -137,13 +158,17 @@ export function Zcanr054View({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return items
+    return scopedItems
       .filter((r) => {
         if (selectedMainOffice !== 'ALL' && r.mainCode !== selectedMainOffice) return false;
         if (subOffice.length > 0 && !subOffice.includes(r.officeCode)) return false;
+        if (scope === 'general' && activityFilter.length > 0 && !activityFilter.includes(classifyN054Activity(r))) {
+          return false;
+        }
         if (controlAcct.length > 0 && !controlAcct.includes(r.controlAcctCode)) return false;
         if (agingFilter === 'OVER1Y' && r.daysOverdue <= 365) return false;
         if (agingFilter === 'OVER90' && r.daysOverdue <= 90) return false;
+        if (agingFilter === 'REV60' && !isOver60DaysReversalRisk(r)) return false;
         if (agingFilter === 'LOCKED' && !r.dunningLocked) return false;
         const note = latestNoteMap.get(`N054:${r.docNo || r.id}`) ?? latestNoteMap.get(`CA:${r.ca}`);
         if (followupFilter.length > 0) {
@@ -164,7 +189,7 @@ export function Zcanr054View({
         if (sortKey === 'customerName') return a.customerName.localeCompare(b.customerName, 'th') * mult;
         return ((a[sortKey] as number) - (b[sortKey] as number)) * mult;
       });
-  }, [items, selectedMainOffice, subOffice, controlAcct, agingFilter, followupFilter, search, latestNoteMap, sortKey, sortDir]);
+  }, [scopedItems, scope, selectedMainOffice, subOffice, activityFilter, controlAcct, agingFilter, followupFilter, search, latestNoteMap, sortKey, sortDir]);
 
   const stats = useMemo(() => {
     const totalAmt = filtered.reduce((s, r) => s + r.amount, 0);
@@ -286,7 +311,9 @@ export function Zcanr054View({
           กลับภาพรวมลูกหนี้อื่น
         </button>
         <span className="rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-bold text-slate-700">
-          รายละเอียดลูกหนี้อื่น (ZCANR054)
+          {scope === '12910030'
+            ? 'บัญชี 12910030 • ลูกหนี้อื่นจากการใช้กระแสไฟฟ้า'
+            : 'ลูกหนี้อื่นตามคำร้อง Y1–Y4 / ละเมิด / ไม่มีคำร้อง (ZCANR054)'}
         </span>
       </div>
 
@@ -417,6 +444,22 @@ export function Zcanr054View({
               className="min-w-[160px]"
             />
 
+            {scope === 'general' && (
+              <MultiSelectDropdown
+                options={GENERAL_ACTIVITY_ORDER.map((id) => ({
+                  value: id,
+                  label: N054_ACTIVITY_META[id].label,
+                }))}
+                selected={activityFilter}
+                onChange={(next) => {
+                  setActivityFilter(next);
+                  setPage(1);
+                }}
+                placeholder="ทุกกิจกรรม (Y1–Y4 / ละเมิด / อื่น)"
+                className="min-w-[195px]"
+              />
+            )}
+
             <MultiSelectDropdown
               options={controlAccts.map(([code, name]) => ({ value: code, label: `${code} — ${name}` }))}
               selected={controlAcct}
@@ -448,6 +491,7 @@ export function Zcanr054View({
             {(
               [
                 { id: 'ALL', label: 'ทั้งหมด' },
+                ...(scope === 'general' ? [{ id: 'REV60', label: '>60 วัน (กลับรายการ)' } as const] : []),
                 { id: 'OVER1Y', label: 'ค้าง >1 ปี' },
                 { id: 'OVER90', label: 'ค้าง >90 วัน' },
                 { id: 'LOCKED', label: 'ล็อค X' },
@@ -563,7 +607,15 @@ export function Zcanr054View({
                       <td className="py-2.5 px-3 font-medium text-slate-900 max-w-[200px] truncate" title={r.customerName}>
                         {r.customerName}
                       </td>
-                      <td className="py-2.5 px-3 max-w-[180px]">
+                      <td className="py-2.5 px-3 max-w-[190px]">
+                        {(() => {
+                          const act = N054_ACTIVITY_META[classifyN054Activity(r)];
+                          return (
+                            <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border mb-0.5 ${act.badgeCls}`}>
+                              {act.shortLabel}
+                            </span>
+                          );
+                        })()}
                         <div className="font-mono text-[10px] text-violet-700 font-semibold">{r.controlAcctCode}</div>
                         <div className="text-[11px] text-slate-600 truncate" title={r.controlAcctName}>
                           {r.controlAcctName}
@@ -571,7 +623,10 @@ export function Zcanr054View({
                       </td>
                       <td className="py-2.5 px-3 max-w-[180px]">
                         <div className="text-slate-800 truncate" title={r.description}>{r.description || '-'}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">Doc: {r.docNo}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">
+                          Doc: {r.docNo}
+                          {r.requestNo && <span className="ml-1.5 text-indigo-700">คำร้อง: {r.requestNo}</span>}
+                        </div>
                         {r.installmentDoc && (
                           <div className="mt-0.5 text-[10px] font-semibold text-indigo-700">
                             ผ่อนพ่วง: {r.installmentDoc}

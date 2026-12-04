@@ -12,6 +12,7 @@ import { ElectricityDashboard } from './components/ElectricityDashboard';
 import { OtherDebtDashboard } from './components/OtherDebtDashboard';
 import { FollowupHistoryView } from './components/FollowupHistoryView';
 import { Zcanr030View } from './components/Zcanr030View';
+import { Zcanr054View } from './components/Zcanr054View';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import { SapUploadModal } from './components/SapUploadModal';
 import { EmployeeLoginModal } from './components/EmployeeLoginModal';
@@ -397,7 +398,23 @@ export default function App() {
             followupNotes={followupNotes}
             latestNoteMap={latestNoteMap}
             onOpenFollowup={handleOpenFollowup}
+            onOpen1291={() => setActivePage('other1291')}
           />
+        ) : activePage === 'other1291' ? (
+          <div className="pt-4">
+            <Zcanr054View
+              key="n054-12910030"
+              scope="12910030"
+              items={effectiveStore.current.zcanr054}
+              installmentPlans={effectiveStore.current.zcajr001Plans.filter((p) => p.category === 'other')}
+              reportDate={effectiveStore.current.reportDate}
+              selectedMainOffice={selectedMainOffice}
+              onSelectMainOffice={setSelectedMainOffice}
+              onBack={() => setActivePage('other')}
+              latestNoteMap={latestNoteMap}
+              onOpenFollowup={handleOpenFollowup}
+            />
+          </div>
         ) : (
           <FollowupHistoryView
             notes={followupNotes}
@@ -410,7 +427,7 @@ export default function App() {
       <footer className="border-t border-slate-200/70 bg-white/60 backdrop-blur-sm py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div>
-            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.8.3</span>
+            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.9.0</span>
           </div>
           <div className="flex items-center gap-3">
             <span>แหล่งข้อมูล: {dataSourceLabel}</span>
