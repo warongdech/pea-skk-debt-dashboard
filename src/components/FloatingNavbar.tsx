@@ -58,13 +58,13 @@ export function FloatingNavbar({
   return (
     <header className="sticky top-4 z-40 px-4 sm:px-6 lg:px-8 pointer-events-none">
       <div
-        className={`mx-auto max-w-7xl flex transition-all duration-300 ${
+        className={`mx-auto max-w-[1380px] flex transition-all duration-300 ${
           compact ? 'justify-end' : 'justify-between'
         }`}
       >
         <nav
-          className={`pointer-events-auto flex items-center gap-3 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-sm transition-all duration-300 ${
-            compact ? 'px-3 py-1.5 shadow-md' : 'w-full justify-between px-3.5 py-2'
+          className={`pointer-events-auto flex items-center gap-2 rounded-full bg-white/95 backdrop-blur-md border border-slate-300/80 shadow-md transition-all duration-300 ${
+            compact ? 'px-2.5 py-1.5 shadow-lg' : 'w-full justify-between px-3 py-1.5'
           }`}
         >
           {/* Brand */}
@@ -88,19 +88,19 @@ export function FloatingNavbar({
             )}
           </button>
 
-          {/* 5 Main Reports Switcher */}
-          <div className="hidden md:flex items-center gap-1 bg-slate-100/90 p-1 rounded-full border border-slate-200/60 shrink-0">
+          {/* 6 Main Reports Switcher */}
+          <div className="hidden md:flex items-center gap-0.5 bg-slate-100 p-1 rounded-full border border-slate-200/80 shrink-0">
             <button
               type="button"
               onClick={() => onPageChange('electricity')}
               title="หน้าแรกแดชบอร์ดภาพรวมลูกหนี้ค่าไฟฟ้า"
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'electricity'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-950 hover:bg-white/70'
               }`}
             >
-              <Home className={`w-3.5 h-3.5 ${activePage === 'electricity' ? 'text-violet-600' : ''}`} />
+              <Home className={`w-3.5 h-3.5 ${activePage === 'electricity' ? 'text-violet-300' : 'text-slate-600'}`} />
               <span>ภาพรวมค่าไฟฟ้า</span>
             </button>
 
@@ -108,13 +108,13 @@ export function FloatingNavbar({
               type="button"
               onClick={() => onPageChange('normal')}
               title="รายละเอียดลูกหนี้ค่าไฟฟ้าปกติ (ZCANR030)"
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'normal'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-950 hover:bg-white/70'
               }`}
             >
-              <Zap className={`w-3.5 h-3.5 ${activePage === 'normal' ? 'text-violet-600' : ''}`} />
+              <Zap className={`w-3.5 h-3.5 ${activePage === 'normal' ? 'text-violet-300' : 'text-slate-600'}`} />
               <span>ค่าไฟฟ้าปกติ</span>
             </button>
 
@@ -122,13 +122,13 @@ export function FloatingNavbar({
               type="button"
               onClick={() => onPageChange('adjusted')}
               title="ลูกหนี้ค่าไฟฟ้าปรับปรุง (AJ / AA / AQ / AZ / 12010020)"
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'adjusted'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-950 hover:bg-white/70'
               }`}
             >
-              <Zap className={`w-3.5 h-3.5 ${activePage === 'adjusted' ? 'text-amber-600' : ''}`} />
+              <Zap className={`w-3.5 h-3.5 ${activePage === 'adjusted' ? 'text-amber-300' : 'text-amber-600'}`} />
               <span>ค่าไฟฟ้าปรับปรุง</span>
             </button>
 
@@ -136,13 +136,13 @@ export function FloatingNavbar({
               type="button"
               onClick={() => onPageChange('other')}
               title="ลูกหนี้อื่นตามคำร้อง Y1–Y4 / ละเมิด / ไม่มีคำร้อง (054 • 001)"
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'other'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-950 hover:bg-white/70'
               }`}
             >
-              <FileSpreadsheet className={`w-3.5 h-3.5 ${activePage === 'other' ? 'text-indigo-600' : ''}`} />
+              <FileSpreadsheet className={`w-3.5 h-3.5 ${activePage === 'other' ? 'text-indigo-300' : 'text-indigo-600'}`} />
               <span>ลูกหนี้อื่น (Y1–Y4)</span>
             </button>
 
@@ -150,78 +150,81 @@ export function FloatingNavbar({
               type="button"
               onClick={() => onPageChange('other1291')}
               title="บัญชี 12910030 ลูกหนี้อื่นจากการใช้กระแสไฟฟ้า"
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'other1291'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-950 hover:bg-white/70'
               }`}
             >
-              <FileSpreadsheet className={`w-3.5 h-3.5 ${activePage === 'other1291' ? 'text-sky-600' : ''}`} />
-              <span>12910030</span>
+              <FileSpreadsheet className={`w-3.5 h-3.5 ${activePage === 'other1291' ? 'text-sky-300' : 'text-sky-600'}`} />
+              <span>ลูกหนี้อื่นจากการใช้กระแสไฟฟ้า</span>
             </button>
 
             <button
               type="button"
               onClick={() => onPageChange('history')}
               title="ค้นหาประวัติการติดตามหนี้ทั้งหมด (รวมหนี้ที่ปิดจบ/หายไปแล้ว)"
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activePage === 'history'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-950 hover:bg-white/70'
               }`}
             >
-              <History className={`w-3.5 h-3.5 ${activePage === 'history' ? 'text-emerald-600' : ''}`} />
+              <History className={`w-3.5 h-3.5 ${activePage === 'history' ? 'text-emerald-300' : 'text-emerald-600'}`} />
               <span>ประวัติติดตาม</span>
             </button>
           </div>
 
-          {/* Right Actions */}
+          {/* Right Actions (Compact Icon Buttons with Hover Tooltips) */}
           <div className="hidden sm:flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onGoHome}
-              title="กลับหน้าแรก"
-              aria-label="กลับหน้าแรก"
-              className="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              <Home className="w-4 h-4" />
-            </button>
-
             {isAdmin && (
               <>
-                <button
-                  type="button"
-                  onClick={onOpenSheetModal}
-                  title={dataSourceLabel}
-                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium bg-white text-slate-700 border border-slate-200/80 hover:border-slate-300 hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isSheetConnected ? 'bg-emerald-500' : 'bg-slate-300'
-                    }`}
-                  />
-                  <Cloud className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Sheet</span>
-                </button>
+                <div className="relative group">
+                  <button
+                    type="button"
+                    onClick={onOpenSheetModal}
+                    aria-label="ตั้งค่าซิงค์ Google Sheets"
+                    className="relative w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 text-slate-700 border border-slate-300/80 hover:bg-slate-200 hover:text-slate-950 transition-colors cursor-pointer"
+                  >
+                    <Cloud className="w-4 h-4" />
+                    <span
+                      className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-1 ring-white ${
+                        isSheetConnected ? 'bg-emerald-500' : 'bg-slate-400'
+                      }`}
+                    />
+                  </button>
+                  <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-10 z-50 whitespace-nowrap rounded-lg bg-slate-900 text-white px-2.5 py-1 text-[11px] font-semibold shadow-lg">
+                    Google Sheets • {dataSourceLabel}
+                  </div>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={onOpenUploadModal}
-                  className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{compact ? 'อัปเดต' : 'อัปเดต SAP'}</span>
-                </button>
+                <div className="relative group">
+                  <button
+                    type="button"
+                    onClick={onOpenUploadModal}
+                    aria-label="อัปเดตไฟล์ SAP"
+                    className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-900 text-white hover:bg-slate-800 shadow-xs transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4" />
+                  </button>
+                  <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-10 z-50 whitespace-nowrap rounded-lg bg-slate-900 text-white px-2.5 py-1 text-[11px] font-semibold shadow-lg">
+                    อัปเดตไฟล์ SAP (.xlsx)
+                  </div>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={onOpenSettingsModal}
-                  title="ตั้งค่าระบบและสิทธิ์ผู้ใช้งาน"
-                  aria-label="ตั้งค่าระบบและสิทธิ์ผู้ใช้งาน"
-                  className="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-                >
-                  <Settings className="w-4 h-4" />
-                </button>
+                <div className="relative group">
+                  <button
+                    type="button"
+                    onClick={onOpenSettingsModal}
+                    aria-label="ตั้งค่าระบบและสิทธิ์ผู้ใช้งาน"
+                    className="w-8 h-8 flex items-center justify-center rounded-full text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    <Settings className="w-4 h-4" />
+                  </button>
+                  <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-10 z-50 whitespace-nowrap rounded-lg bg-slate-900 text-white px-2.5 py-1 text-[11px] font-semibold shadow-lg">
+                    ตั้งค่าระบบและสิทธิ์ผู้ใช้งาน
+                  </div>
+                </div>
               </>
             )}
 
@@ -265,36 +268,36 @@ export function FloatingNavbar({
 
       {mobileMenuOpen && (
         <div className="pointer-events-auto md:hidden mt-2 mx-auto max-w-7xl rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl p-3 space-y-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              onPageChange('electricity');
-              setMobileMenuOpen(false);
-            }}
-            className={`w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold ${
-              activePage === 'electricity'
-                ? 'bg-gradient-to-r from-violet-700 to-purple-600 text-white'
-                : 'text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            <Zap className="w-4 h-4" />
-            รายงาน 1: ลูกหนี้ค่าไฟฟ้า
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onPageChange('other');
-              setMobileMenuOpen(false);
-            }}
-            className={`w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold ${
-              activePage === 'other'
-                ? 'bg-gradient-to-r from-indigo-700 to-blue-600 text-white'
-                : 'text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            รายงาน 2: ลูกหนี้อื่น
-          </button>
+          {(
+            [
+              { id: 'electricity', label: 'ภาพรวมค่าไฟฟ้า', icon: Home },
+              { id: 'normal', label: 'ค่าไฟฟ้าปกติ', icon: Zap },
+              { id: 'adjusted', label: 'ค่าไฟฟ้าปรับปรุง', icon: Zap },
+              { id: 'other', label: 'ลูกหนี้อื่น (Y1–Y4)', icon: FileSpreadsheet },
+              { id: 'other1291', label: 'ลูกหนี้อื่นจากการใช้กระแสไฟฟ้า', icon: FileSpreadsheet },
+              { id: 'history', label: 'ประวัติติดตาม', icon: History },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onPageChange(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold ${
+                  activePage === item.id
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {item.label}
+              </button>
+            );
+          })}
           {isAdmin && (
             <div className="pt-2 border-t border-slate-100 flex gap-2">
               <button
