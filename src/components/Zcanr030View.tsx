@@ -21,6 +21,7 @@ import { formatCompactTHB, formatInt, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
 import { FollowupCellButton } from './FollowupCellButton';
+import { InstallmentPlanModal } from './InstallmentPlanModal';
 import { PaginationBar } from './PaginationBar';
 
 interface Zcanr030ViewProps {
@@ -65,6 +66,7 @@ export function Zcanr030View({
   );
   const [quickFilter, setQuickFilter] = useState<'ALL' | 'OVERDUE30' | 'MULTI2' | 'OVER1Y' | 'HAS_INST'>('ALL');
   const [expandedCas, setExpandedCas] = useState<Record<string, boolean>>({});
+  const [selectedPlan, setSelectedPlan] = useState<Zcajr001Plan | null>(null);
   const toggleCaExpand = (ca: string) => setExpandedCas((prev) => ({ ...prev, [ca]: !prev[ca] }));
   const [followupFilter, setFollowupFilter] = useState<string[]>([]);
   const [search, setSearch] = useState('');
@@ -566,15 +568,20 @@ export function Zcanr030View({
                         </div>
                       )}
                       {linkedPlan ? (
-                        <div
-                          className="inline-flex flex-col px-2 py-0.5 rounded-lg bg-violet-50 border border-violet-200 text-violet-900 text-[10px]"
-                          title={`แผนผ่อน ${linkedPlan.planDoc} คงเหลือ ฿${formatTHB(linkedPlan.remainingAmount)}`}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedPlan(linkedPlan);
+                          }}
+                          className="inline-flex flex-col px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-900 text-[10px] transition-colors cursor-pointer text-left"
+                          title={`คลิกดูตารางงวดผ่อน ${linkedPlan.planDoc} คงเหลือ ฿${formatTHB(linkedPlan.remainingAmount)}`}
                         >
-                          <span className="font-semibold">ผ่อน: {linkedPlan.planDoc}</span>
+                          <span className="font-bold underline decoration-violet-300">ผ่อน: {linkedPlan.planDoc}</span>
                           <span className="tabular-nums text-violet-700">
                             ค้าง {linkedPlan.totalUnpaidCount} งวด (฿{formatCompactTHB(linkedPlan.remainingAmount)})
                           </span>
-                        </div>
+                        </button>
                       ) : c.hasInstallment ? (
                         <span className="inline-flex px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-semibold">
                           มีแผนผ่อน
@@ -723,6 +730,8 @@ export function Zcanr030View({
           onPageChange={setPage}
         />
       </div>
+
+      <InstallmentPlanModal plan={selectedPlan} onClose={() => setSelectedPlan(null)} />
     </div>
   );
 }

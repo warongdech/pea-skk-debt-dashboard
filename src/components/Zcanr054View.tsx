@@ -37,6 +37,7 @@ import {
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
 import { FollowupCellButton } from './FollowupCellButton';
+import { InstallmentPlanModal } from './InstallmentPlanModal';
 import { PaginationBar } from './PaginationBar';
 
 interface Zcanr054ViewProps {
@@ -95,6 +96,7 @@ export function Zcanr054View({
   const [sortKey, setSortKey] = useState<'officeName' | 'customerName' | 'amount' | 'daysOverdue'>('amount');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [expandedCas, setExpandedCas] = useState<Record<string, boolean>>({});
+  const [selectedPlan, setSelectedPlan] = useState<Zcajr001Plan | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 25;
 
@@ -627,12 +629,29 @@ export function Zcanr054View({
                           Doc: {r.docNo}
                           {r.requestNo && <span className="ml-1.5 text-indigo-700">คำร้อง: {r.requestNo}</span>}
                         </div>
-                        {r.installmentDoc && (
-                          <div className="mt-0.5 text-[10px] font-semibold text-indigo-700">
-                            ผ่อนพ่วง: {r.installmentDoc}
-                            {planByDoc.get(r.installmentDoc) ? ` (${planByDoc.get(r.installmentDoc)!.totalUnpaidCount} งวด)` : ''}
-                          </div>
-                        )}
+                        {r.installmentDoc && (() => {
+                          const linkedPlan = planByDoc.get(r.installmentDoc);
+                          if (linkedPlan) {
+                            return (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedPlan(linkedPlan);
+                                }}
+                                className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[10px] font-bold text-indigo-800 transition-colors cursor-pointer"
+                                title="คลิกดูรายละเอียดตารางงวดผ่อนชำระ"
+                              >
+                                ผ่อนพ่วง: {r.installmentDoc} ({linkedPlan.totalUnpaidCount} งวด)
+                              </button>
+                            );
+                          }
+                          return (
+                            <div className="mt-0.5 text-[10px] font-semibold text-indigo-700">
+                              ผ่อนพ่วง: {r.installmentDoc}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5 px-3 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">
                         {formatTHB(r.amount)}
@@ -839,6 +858,8 @@ export function Zcanr054View({
           onPageChange={setPage}
         />
       </div>
+
+      <InstallmentPlanModal plan={selectedPlan} onClose={() => setSelectedPlan(null)} />
     </div>
   );
 }
