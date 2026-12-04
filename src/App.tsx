@@ -21,6 +21,7 @@ import { LoginPage } from './components/LoginPage';
 import { FollowupTimelineModal } from './components/FollowupTimelineModal';
 import { buildSimulatedPreviousStore } from './utils/deltaEngine';
 import { loadCachedDebtStore, saveCachedDebtStore } from './utils/localCache';
+import { recordAccessLog } from './utils/accessLogService';
 import {
   clearEmployeeSession,
   canEditCustomerByArea,
@@ -252,7 +253,14 @@ export default function App() {
   };
 
   if (!employee) {
-    return <LoginPage onLoggedIn={setEmployee} />;
+    return (
+      <LoginPage
+        onLoggedIn={(emp) => {
+          setEmployee(emp);
+          recordAccessLog(emp, 'LOGIN', 'เข้าสู่ระบบผ่าน SSO', sheetConfig);
+        }}
+      />
+    );
   }
 
   if (loading || !effectiveStore || !store) {
@@ -427,7 +435,7 @@ export default function App() {
       <footer className="border-t border-slate-200/70 bg-white/60 backdrop-blur-sm py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div>
-            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.9.2</span>
+            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.10.0</span>
           </div>
           <div className="flex items-center gap-3">
             <span>แหล่งข้อมูล: {dataSourceLabel}</span>
@@ -472,6 +480,7 @@ export default function App() {
               saveCachedDebtStore(next);
               setDemoMode(false);
               setDataSourceLabel(label);
+              recordAccessLog(employee, 'UPLOAD_SAP', label, sheetConfig);
               showToast('อัปเดตรอบข้อมูลไฟล์ SAP สำเร็จเรียบร้อยแล้ว');
             }}
           />
@@ -484,6 +493,7 @@ export default function App() {
             onOpenSheetConfig={() => setSheetModalOpen(true)}
             onRolesChanged={() => {
               setRoleTick((t) => t + 1);
+              recordAccessLog(employee, 'CHANGE_ROLE', 'ปรับปรุงสิทธิ์พนักงาน', sheetConfig);
               showToast('บันทึกการกำหนดสิทธิ์พนักงานเรียบร้อยแล้ว');
             }}
             onDataReset={(emptyStore) => {
@@ -492,6 +502,7 @@ export default function App() {
               saveLocalFollowupNotes([]);
               setDemoMode(false);
               setDataSourceLabel('ล้างข้อมูลแล้ว (พร้อมอัปโหลดรอบแรก)');
+              recordAccessLog(employee, 'RESET_DB', 'ล้างข้อมูลทั้งหมดเพื่อเริ่มต้นใช้งาน', sheetConfig);
               showToast('ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว พร้อมเริ่มต้นใช้งาน');
             }}
           />
@@ -501,7 +512,10 @@ export default function App() {
       <EmployeeLoginModal
         open={loginModalOpen}
         onClose={() => setLoginModalOpen(false)}
-        onLoggedIn={setEmployee}
+        onLoggedIn={(emp) => {
+          setEmployee(emp);
+          recordAccessLog(emp, 'LOGIN', 'เข้าสู่ระบบผ่าน SSO', sheetConfig);
+        }}
       />
 
       <FollowupTimelineModal

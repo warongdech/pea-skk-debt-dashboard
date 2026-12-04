@@ -3,10 +3,13 @@ import {
   AlertTriangle,
   Cloud,
   Database,
+  Download,
   ExternalLink,
+  History,
   Loader2,
   Plus,
   RotateCcw,
+  Search,
   Settings,
   Shield,
   Trash2,
@@ -22,6 +25,14 @@ import {
 } from '../utils/authService';
 import { extractSpreadsheetId, pushStoreToAppsScript, type GoogleSheetConfig } from '../utils/googleSheets';
 import { clearCachedDebtStore } from '../utils/localCache';
+import {
+  ACCESS_ACTION_LABELS,
+  fetchAccessLogsFromSheet,
+  loadLocalAccessLogs,
+  MAX_ACCESS_LOGS,
+  type AccessLogEntry,
+} from '../utils/accessLogService';
+import { exportRowsToExcel } from '../utils/exportExcel';
 import type { DebtStore } from '../types/debt';
 
 interface SystemSettingsModalProps {
@@ -43,7 +54,7 @@ export function SystemSettingsModal({
   onRolesChanged,
   onDataReset,
 }: SystemSettingsModalProps) {
-  const [tab, setTab] = useState<'roles' | 'database'>('roles');
+  const [tab, setTab] = useState<'roles' | 'database' | 'logs'>('roles');
   const [roles, setRoles] = useState<RoleAssignment[]>(() => loadRoleAssignments());
   const [newEmpId, setNewEmpId] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('admin');
@@ -57,6 +68,9 @@ export function SystemSettingsModal({
   const [ssoTesting, setSsoTesting] = useState(false);
   const [ssoResult, setSsoResult] = useState<string>('');
   const [ssoError, setSsoError] = useState<string>('');
+  const [logs, setLogs] = useState<AccessLogEntry[]>(() => loadLocalAccessLogs());
+  const [logSearch, setLogSearch] = useState('');
+  const [loadingLogs, setLoadingLogs] = useState(false);
 
   if (!open) return null;
 
@@ -134,18 +148,50 @@ export function SystemSettingsModal({
           </button>
 
           {isSuperAdmin && (
-            <button
-              type="button"
-              onClick={() => setTab('database')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                tab === 'database'
-                  ? 'bg-violet-800 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              <Database className="w-3.5 h-3.5" />
-              ลิงก์ฐานข้อมูล (Super Admin)
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setTab('database')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  tab === 'database'
+                    ? 'bg-violet-800 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                <Database className="w-3.5 h-3.5" />
+                ลิงก์ฐานข้อมูล (Super Admin)
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  setTab('logs');
+                  setLogs(loadLocalAccessLogs());
+                  setLoadingLogs(true);
+                  try {
+                    const remote = await fetchAccessLogsFromSheet(sheetConfig);
+                    if (remote.length > 0) {
+                      const byId = new Map<string, AccessLogEntry>();
+                      for (const l of [...remote, ...loadLocalAccessLogs()]) byId.set(l.id, l);
+                      const merged = Array.from(byId.values())
+                        .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+                        .slice(0, MAX_ACCESS_LOGS);
+                      setLogs(merged);
+                    }
+                  } finally {
+                    setLoadingLogs(false);
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  tab === 'logs'
+                    ? 'bg-violet-800 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                <History className="w-3.5 h-3.5" />
+                Log การใช้งาน ({logs.length})
+              </button>
+            </>
           )}
         </div>
 
@@ -506,6 +552,109 @@ export function SystemSettingsModal({
               )}
             </div>
           )}
+
+          {tab === 'logs' && isSuperAdmin && (() => {
+            const q = logSearch.trim().toLowerCase();
+            const filteredLogs = q
+              ? logs.filter((l) =>
+                  `${l.employeeId} ${l.employeeName} ${l.position} ${l.businessArea} ${l.action} ${l.detail}`
+                    .toLowerCase()
+                    .includes(q)
+                )
+              : logs;
+            return (
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={logSearch}
+                      onChange={(e) => setLogSearch(e.target.value)}
+                      placeholder="ค้นหารหัสพนักงาน, ชื่อ, พื้นที่ หรือเหตุการณ์..."
+                      className="w-full rounded-full border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[11px] text-slate-500">
+                      {loadingLogs ? 'กำลังซิงค์...' : `Ring Buffer สูงสุด ${MAX_ACCESS_LOGS.toLocaleString('th-TH')} แถว`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportRowsToExcel(
+                          filteredLogs.map((l) => ({
+                            'วันเวลา': new Date(l.timestamp).toLocaleString('th-TH'),
+                            'รหัสพนักงาน': l.employeeId,
+                            'ชื่อ-สกุล': l.employeeName,
+                            'ตำแหน่ง': l.position || '-',
+                            'Business Area': l.businessArea || '-',
+                            'เหตุการณ์': ACCESS_ACTION_LABELS[l.action] || l.action,
+                            'รายละเอียด': l.detail,
+                          })),
+                          'Access_Logs',
+                          'PEA_SKK_Access_Logs.xlsx'
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-full bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 text-[11px] font-semibold cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" /> ส่งออก Excel
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 overflow-hidden max-h-72 overflow-y-auto">
+                  <table className="w-full text-[11px] border-collapse">
+                    <thead className="bg-slate-100 text-slate-700 sticky top-0">
+                      <tr>
+                        <th className="py-2 px-3 text-left font-semibold">วันเวลา</th>
+                        <th className="py-2 px-3 text-left font-semibold">พนักงาน / พื้นที่</th>
+                        <th className="py-2 px-3 text-left font-semibold">เหตุการณ์</th>
+                        <th className="py-2 px-3 text-left font-semibold">รายละเอียด</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {filteredLogs.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="py-8 text-center text-slate-400">
+                            ยังไม่มีบันทึก Log การเข้าใช้งาน
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredLogs.map((l) => (
+                          <tr key={l.id} className="hover:bg-slate-50">
+                            <td className="py-2 px-3 whitespace-nowrap font-mono text-slate-500">
+                              {new Date(l.timestamp).toLocaleString('th-TH', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </td>
+                            <td className="py-2 px-3">
+                              <div className="font-semibold text-slate-900">
+                                {l.employeeName} <span className="font-mono text-slate-500">({l.employeeId})</span>
+                              </div>
+                              <div className="text-[10px] text-slate-500">
+                                {l.businessArea || '-'} {l.position ? `• ${l.position}` : ''}
+                              </div>
+                            </td>
+                            <td className="py-2 px-3 whitespace-nowrap">
+                              <span className="inline-flex px-2 py-0.5 rounded-full bg-violet-50 text-violet-800 border border-violet-200 font-semibold text-[10px]">
+                                {ACCESS_ACTION_LABELS[l.action] || l.action}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-slate-600">{l.detail}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Footer */}
