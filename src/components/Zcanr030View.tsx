@@ -540,6 +540,11 @@ export function Zcanr030View({
                       {formatTHB(getDisplayAmount(c))}
                     </td>
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                      {c.oldestDueDate && (
+                        <div className="text-[11px] text-slate-600 tabular-nums mb-0.5">
+                          ครบกำหนด {c.oldestDueDate}
+                        </div>
+                      )}
                       <span
                         className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                           c.maxDaysOverdue > 365
