@@ -116,6 +116,35 @@ export function Zcanr030View({
     setPage(1);
   };
 
+  const getParsedBills = (c: Zcanr030OverdueCustomer) => {
+    if (!c.billDetails) return [];
+    return c.billDetails
+      .split(';;')
+      .filter(Boolean)
+      .map((entry) => {
+        const [month, dueDate, amtStr, daysStr, type, docNo] = entry.split('|');
+        return {
+          month: month || '-',
+          dueDate: dueDate || '-',
+          amount: Number(amtStr) || 0,
+          days: Number(daysStr) || 0,
+          type: type || 'normal',
+          docNo: docNo || '',
+        };
+      })
+      .filter((b) => b.amount > 0 && (billTypeFilter === 'ALL' || b.type === billTypeFilter));
+  };
+
+  const getDisplayAmount = (c: Zcanr030OverdueCustomer) => {
+    const bills = getParsedBills(c);
+    if (bills.length > 0) {
+      return Math.round(bills.reduce((s, b) => s + b.amount, 0) * 100) / 100;
+    }
+    if (billTypeFilter === 'adjusted') return c.adjustedAmount && c.adjustedAmount > 0 ? c.adjustedAmount : c.overdueAmount;
+    if (billTypeFilter === 'normal') return c.normalAmount && c.normalAmount > 0 ? c.normalAmount : c.overdueAmount;
+    return c.overdueAmount;
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = customers.filter((c) => {
@@ -155,35 +184,6 @@ export function Zcanr030View({
       return ((a[sortKey] as number) - (b[sortKey] as number)) * mult;
     });
   }, [customers, accountScope, selectedMainOffice, subOffice, group4, billTypeFilter, quickFilter, followupFilter, search, latestNoteMap, planByCa, sortKey, sortDir]);
-
-  const getParsedBills = (c: Zcanr030OverdueCustomer) => {
-    if (!c.billDetails) return [];
-    return c.billDetails
-      .split(';;')
-      .filter(Boolean)
-      .map((entry) => {
-        const [month, dueDate, amtStr, daysStr, type, docNo] = entry.split('|');
-        return {
-          month: month || '-',
-          dueDate: dueDate || '-',
-          amount: Number(amtStr) || 0,
-          days: Number(daysStr) || 0,
-          type: type || 'normal',
-          docNo: docNo || '',
-        };
-      })
-      .filter((b) => b.amount > 0 && (billTypeFilter === 'ALL' || b.type === billTypeFilter));
-  };
-
-  const getDisplayAmount = (c: Zcanr030OverdueCustomer) => {
-    const bills = getParsedBills(c);
-    if (bills.length > 0) {
-      return Math.round(bills.reduce((s, b) => s + b.amount, 0) * 100) / 100;
-    }
-    if (billTypeFilter === 'adjusted') return c.adjustedAmount && c.adjustedAmount > 0 ? c.adjustedAmount : c.overdueAmount;
-    if (billTypeFilter === 'normal') return c.normalAmount && c.normalAmount > 0 ? c.normalAmount : c.overdueAmount;
-    return c.overdueAmount;
-  };
 
   const stats = useMemo(() => {
     const totalAmt = filtered.reduce((s, c) => s + getDisplayAmount(c), 0);
