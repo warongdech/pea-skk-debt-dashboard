@@ -131,7 +131,7 @@ export function parseZcanr030Rows(
     sRow._caSet.add(ca);
     sRow.amount = Math.round((sRow.amount + amount) * 100) / 100;
 
-    if (daysOverdue > 0) {
+    if (daysOverdue > 0 && amount > 0) {
       let cRow = overdueMap.get(ca);
       if (!cRow) {
         cRow = {

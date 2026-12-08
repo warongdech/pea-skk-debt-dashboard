@@ -119,6 +119,9 @@ export function Zcanr030View({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = customers.filter((c) => {
+      if (c.overdueAmount <= 0) return false;
+      const dispAmt = getDisplayAmount(c);
+      if (dispAmt <= 0) return false;
       const is121 = Boolean(c.isPostOffset121 || c.dunningLocked);
       if (accountScope === 'ACTIVE' && is121) return false;
       if (accountScope === 'POST121' && !is121) return false;
@@ -153,7 +156,30 @@ export function Zcanr030View({
     });
   }, [customers, accountScope, selectedMainOffice, subOffice, group4, billTypeFilter, quickFilter, followupFilter, search, latestNoteMap, planByCa, sortKey, sortDir]);
 
+  const getParsedBills = (c: Zcanr030OverdueCustomer) => {
+    if (!c.billDetails) return [];
+    return c.billDetails
+      .split(';;')
+      .filter(Boolean)
+      .map((entry) => {
+        const [month, dueDate, amtStr, daysStr, type, docNo] = entry.split('|');
+        return {
+          month: month || '-',
+          dueDate: dueDate || '-',
+          amount: Number(amtStr) || 0,
+          days: Number(daysStr) || 0,
+          type: type || 'normal',
+          docNo: docNo || '',
+        };
+      })
+      .filter((b) => b.amount > 0 && (billTypeFilter === 'ALL' || b.type === billTypeFilter));
+  };
+
   const getDisplayAmount = (c: Zcanr030OverdueCustomer) => {
+    const bills = getParsedBills(c);
+    if (bills.length > 0) {
+      return Math.round(bills.reduce((s, b) => s + b.amount, 0) * 100) / 100;
+    }
     if (billTypeFilter === 'adjusted') return c.adjustedAmount && c.adjustedAmount > 0 ? c.adjustedAmount : c.overdueAmount;
     if (billTypeFilter === 'normal') return c.normalAmount && c.normalAmount > 0 ? c.normalAmount : c.overdueAmount;
     return c.overdueAmount;
@@ -477,7 +503,19 @@ export function Zcanr030View({
             <tbody className="divide-y divide-slate-200/70 bg-white/80">
               {paged.map((c) => {
                 const linkedPlan = planByCa.get(c.ca);
-                const isExpandable = c.billCount > 1;
+                const parsedBills = getParsedBills(c);
+                const effectiveBillCount = parsedBills.length > 0 ? parsedBills.length : c.billCount;
+                const effectiveMaxDays =
+                  parsedBills.length > 0
+                    ? Math.max(...parsedBills.map((b) => b.days))
+                    : c.maxDaysOverdue;
+                const effectiveOldestDue =
+                  parsedBills.length > 0
+                    ? parsedBills.reduce((oldest, b) => (b.days > oldest.days ? b : oldest), parsedBills[0]).dueDate
+                    : c.oldestDueDate;
+                const effectiveSingleMonth =
+                  parsedBills.length === 1 ? parsedBills[0].month : c.billMonths || effectiveOldestDue || '-';
+                const isExpandable = effectiveBillCount > 1;
                 const isExpanded = Boolean(expandedCas[c.ca]);
                 const monthList = c.billMonths
                   ? c.billMonths.split(',').map((m) => m.trim()).filter(Boolean)
@@ -530,11 +568,11 @@ export function Zcanr030View({
                     <td className="py-2.5 px-3 text-center tabular-nums font-semibold text-slate-700">
                       {isExpandable ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-bold whitespace-nowrap">
-                          รวม {c.billCount} บิล ({isExpanded ? 'คลิกเพื่อยุบ' : 'คลิกเพื่อขยาย'})
+                          รวม {effectiveBillCount} บิล ({isExpanded ? 'คลิกเพื่อยุบ' : 'คลิกเพื่อขยาย'})
                         </span>
                       ) : (
                         <span className="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold whitespace-nowrap">
-                          {c.billMonths || c.oldestDueDate || '-'}
+                          {effectiveSingleMonth}
                         </span>
                       )}
                     </td>
@@ -542,21 +580,21 @@ export function Zcanr030View({
                       {formatTHB(getDisplayAmount(c))}
                     </td>
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                      {c.oldestDueDate && (
+                      {effectiveOldestDue && (
                         <div className="text-[11px] text-slate-600 tabular-nums mb-0.5">
-                          ครบกำหนด {c.oldestDueDate}
+                          ครบกำหนด {effectiveOldestDue}
                         </div>
                       )}
                       <span
                         className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                          c.maxDaysOverdue > 365
+                          effectiveMaxDays > 365
                             ? 'bg-rose-100 text-rose-700'
-                            : c.maxDaysOverdue > 90
+                            : effectiveMaxDays > 90
                               ? 'bg-amber-100 text-amber-800'
                               : 'bg-slate-100 text-slate-700'
                         }`}
                       >
-                        {formatInt(c.maxDaysOverdue)} วัน ({c.agingBucket})
+                        {formatInt(effectiveMaxDays)} วัน ({effectiveMaxDays > 365 ? 'เกิน 1 ปี' : effectiveMaxDays > 180 ? '181-365 วัน' : effectiveMaxDays > 90 ? '91-180 วัน' : effectiveMaxDays > 60 ? '61-90 วัน' : effectiveMaxDays > 30 ? '31-60 วัน' : '1-30 วัน'})
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-center whitespace-nowrap space-y-1">
@@ -611,23 +649,6 @@ export function Zcanr030View({
                     </td>
                   </tr>
                   {isExpandable && isExpanded && (() => {
-                    const parsedBills = c.billDetails
-                      ? c.billDetails
-                          .split(';;')
-                          .filter(Boolean)
-                          .map((entry) => {
-                            const [month, dueDate, amtStr, daysStr, type, docNo] = entry.split('|');
-                            return {
-                              month: month || '-',
-                              dueDate: dueDate || '-',
-                              amount: Number(amtStr) || 0,
-                              days: Number(daysStr) || 0,
-                              type: type || 'normal',
-                              docNo: docNo || '',
-                            };
-                          })
-                          .filter((b) => billTypeFilter === 'ALL' || b.type === billTypeFilter)
-                      : [];
                     if (parsedBills.length > 0) {
                       return parsedBills.map((b, idx) => {
                         const billKey = b.docNo ? `R030:${c.ca}:${b.docNo}` : `R030:${c.ca}:B${idx + 1}`;
