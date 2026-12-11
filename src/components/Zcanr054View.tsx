@@ -685,7 +685,7 @@ export function Zcanr054View({
                       </td>
                       <td className="py-2.5 px-3">
                         <FollowupCellButton
-                          latestNote={latestNoteMap.get(`N054:${r.docNo || r.id}`) ?? latestNoteMap.get(`CA:${r.ca}`)}
+                          latestNote={latestNoteMap.get(`N054:${r.docNo || r.id}`)}
                           onClick={(e) => {
                             e.stopPropagation();
                             onOpenFollowup({
@@ -823,7 +823,7 @@ export function Zcanr054View({
                           </td>
                           <td className="py-2 px-3">
                             <FollowupCellButton
-                              latestNote={latestNoteMap.get(`N054:${r.docNo || r.id}`) ?? latestNoteMap.get(`CA:${r.ca}`)}
+                              latestNote={latestNoteMap.get(`N054:${r.docNo || r.id}`)}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onOpenFollowup({

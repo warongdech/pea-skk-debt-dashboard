@@ -688,7 +688,7 @@ export function Zcanr030View({
                             <td className="py-2.5 px-3" />
                             <td className="py-2.5 px-3">
                               <FollowupCellButton
-                                latestNote={latestNoteMap.get(billKey) ?? latestNoteMap.get(`R030:${c.ca}`) ?? latestNoteMap.get(`CA:${c.ca}`)}
+                                latestNote={latestNoteMap.get(billKey)}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   onOpenFollowup({
