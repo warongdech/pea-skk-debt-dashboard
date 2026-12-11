@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { CalendarClock, CheckCircle2, Clock, AlertTriangle, X } from 'lucide-react';
 import type { Zcajr001Plan } from '../types/debt';
 import { formatInt, formatTHB } from '../utils/format';
@@ -10,9 +11,9 @@ interface InstallmentPlanModalProps {
 export function InstallmentPlanModal({ plan, onClose }: InstallmentPlanModalProps) {
   if (!plan) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 backdrop-blur-xs p-4 pt-10 sm:pt-14 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -162,6 +163,7 @@ export function InstallmentPlanModal({ plan, onClose }: InstallmentPlanModalProp
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

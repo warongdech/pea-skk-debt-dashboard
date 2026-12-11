@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { FileText, Lock, X, Zap } from 'lucide-react';
 import type { Zcanr030OverdueCustomer, Zcanr054Item } from '../types/debt';
 import { formatInt, formatTHB } from '../utils/format';
@@ -31,9 +32,9 @@ export function DebtDetailModal({ target, onClose }: DebtDetailModalProps) {
   const n054 = !isR030 ? target.item : null;
   const n054Act = n054 ? N054_ACTIVITY_META[classifyN054Activity(n054)] : null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 backdrop-blur-xs p-4 pt-10 sm:pt-14 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -138,6 +139,7 @@ export function DebtDetailModal({ target, onClose }: DebtDetailModalProps) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
