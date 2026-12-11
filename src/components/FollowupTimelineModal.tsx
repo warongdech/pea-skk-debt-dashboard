@@ -93,21 +93,22 @@ export function FollowupTimelineModal({
     <div className="fixed inset-0 z-50 flex items-center justify-end bg-slate-900/45 backdrop-blur-xs">
       <div className="w-full max-w-xl h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col animate-fade-up">
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-violet-700 via-purple-600 to-teal-600 text-white flex items-start justify-between gap-3">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider bg-white/15 px-2 py-0.5 rounded-full">
+        <div className="px-6 py-5 bg-gradient-to-r from-violet-800 via-purple-700 to-teal-700 text-white flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-0.5 rounded-full">
               {target.reportType} • {target.officeName}
             </div>
-            <h2 className="mt-1.5 text-base font-bold leading-snug">{target.customerName}</h2>
-            <div className="mt-0.5 text-xs text-violet-100 font-mono flex flex-wrap gap-2">
-              <span>CA: {target.ca}</span>
+            <h2 className="mt-2 text-xl font-extrabold leading-snug tracking-tight break-words">
+              {target.customerName}
+            </h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center rounded-lg bg-white/15 px-2.5 py-1 text-sm font-mono font-bold text-white">
+                CA: {target.ca}
+              </span>
               {target.amount > 0 && (
-                <>
-                  <span>•</span>
-                  <span className="font-sans font-bold text-white tabular-nums">
-                    ฿{formatTHB(target.amount)}
-                  </span>
-                </>
+                <span className="inline-flex items-center rounded-lg bg-amber-400/25 border border-amber-300/40 px-3 py-1 text-lg font-extrabold text-amber-200 tabular-nums">
+                  ฿{formatTHB(target.amount)}
+                </span>
               )}
             </div>
           </div>

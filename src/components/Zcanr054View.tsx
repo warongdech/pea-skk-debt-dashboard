@@ -36,6 +36,7 @@ import {
 } from '../utils/n054Classifier';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
+import { DebtDetailModal, type DebtDetailTarget } from './DebtDetailModal';
 import { FollowupCellButton } from './FollowupCellButton';
 import { InstallmentPlanModal } from './InstallmentPlanModal';
 import { PaginationBar } from './PaginationBar';
@@ -97,6 +98,7 @@ export function Zcanr054View({
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [expandedCas, setExpandedCas] = useState<Record<string, boolean>>({});
   const [selectedPlan, setSelectedPlan] = useState<Zcajr001Plan | null>(null);
+  const [selectedDetail, setSelectedDetail] = useState<DebtDetailTarget | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 25;
 
@@ -597,7 +599,11 @@ export function Zcanr054View({
                 if (!isMulti) {
                   const r = group.items[0];
                   return (
-                    <tr key={r.id} className="hover:bg-violet-50/50 transition-colors">
+                    <tr
+                      key={r.id}
+                      onClick={() => setSelectedDetail({ kind: 'n054', item: r })}
+                      className="hover:bg-indigo-100/75 transition-colors cursor-pointer"
+                    >
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <div className="font-semibold text-slate-800">{r.officeName}</div>
                         <div className="text-[10px] text-slate-400 font-mono">{r.officeCode}</div>
@@ -710,7 +716,7 @@ export function Zcanr054View({
                   <Fragment key={group.ca}>
                     <tr
                       onClick={() => toggleCaExpand(group.ca)}
-                      className="bg-violet-50/35 hover:bg-violet-50/75 transition-colors cursor-pointer"
+                      className="bg-violet-50/40 hover:bg-indigo-100/75 transition-colors cursor-pointer"
                     >
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <div className="font-semibold text-slate-800">{group.officeName}</div>
@@ -860,6 +866,7 @@ export function Zcanr054View({
       </div>
 
       <InstallmentPlanModal plan={selectedPlan} onClose={() => setSelectedPlan(null)} />
+      <DebtDetailModal target={selectedDetail} onClose={() => setSelectedDetail(null)} />
     </div>
   );
 }

@@ -20,6 +20,7 @@ import { MultiSelectDropdown } from './MultiSelectDropdown';
 import { formatCompactTHB, formatInt, formatTHB } from '../utils/format';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
+import { DebtDetailModal, type DebtDetailTarget } from './DebtDetailModal';
 import { FollowupCellButton } from './FollowupCellButton';
 import { InstallmentPlanModal } from './InstallmentPlanModal';
 import { PaginationBar } from './PaginationBar';
@@ -67,6 +68,7 @@ export function Zcanr030View({
   const [quickFilter, setQuickFilter] = useState<'ALL' | 'OVERDUE30' | 'MULTI2' | 'OVER1Y' | 'HAS_INST'>('ALL');
   const [expandedCas, setExpandedCas] = useState<Record<string, boolean>>({});
   const [selectedPlan, setSelectedPlan] = useState<Zcajr001Plan | null>(null);
+  const [selectedDetail, setSelectedDetail] = useState<DebtDetailTarget | null>(null);
   const toggleCaExpand = (ca: string) => setExpandedCas((prev) => ({ ...prev, [ca]: !prev[ca] }));
   const [followupFilter, setFollowupFilter] = useState<string[]>([]);
   const [search, setSearch] = useState('');
@@ -523,22 +525,26 @@ export function Zcanr030View({
                 return (
                   <Fragment key={c.ca}>
                     <tr
-                      onClick={() => isExpandable && toggleCaExpand(c.ca)}
-                      className={`hover:bg-violet-50/50 transition-colors ${isExpandable ? 'cursor-pointer' : ''}`}
+                      onClick={() =>
+                        isExpandable
+                          ? toggleCaExpand(c.ca)
+                          : setSelectedDetail({ kind: 'r030', item: c, displayAmount: getDisplayAmount(c) })
+                      }
+                      className="hover:bg-violet-100/75 transition-colors cursor-pointer"
                     >
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td className="py-2 px-2.5 whitespace-nowrap">
                         <div className="font-semibold text-slate-800">{c.officeName}</div>
                         <div className="text-[10px] text-slate-400 font-mono">{c.route || c.officeCode}</div>
                       </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-2 px-2.5 max-w-[210px]">
                         <div className="flex items-start gap-1.5">
                           {isExpandable && (
                             <span className="mt-0.5 text-violet-700 shrink-0">
                               {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                             </span>
                           )}
-                          <div>
-                            <div className="font-semibold text-slate-900">{c.customerName}</div>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-slate-900 truncate" title={c.customerName}>{c.customerName}</div>
                             <div className="text-[10px] text-slate-500 font-mono">CA: {c.ca} • อัตรา {c.rateType}</div>
                           </div>
                         </div>
@@ -653,7 +659,11 @@ export function Zcanr030View({
                       return parsedBills.map((b, idx) => {
                         const billKey = b.docNo ? `R030:${c.ca}:${b.docNo}` : `R030:${c.ca}:B${idx + 1}`;
                         return (
-                          <tr key={`${c.ca}-bill-${idx}`} className="bg-slate-50/75 border-t border-slate-200/70 text-[11px]">
+                          <tr
+                            key={`${c.ca}-bill-${idx}`}
+                            onClick={() => setSelectedDetail({ kind: 'r030', item: c, displayAmount: b.amount })}
+                            className="bg-slate-50/75 hover:bg-violet-100/75 border-t border-slate-200/70 text-[11px] cursor-pointer transition-colors"
+                          >
                             <td className="py-2.5 px-3 pl-6 text-slate-400 font-mono">↳</td>
                             <td className="py-2.5 px-3">
                               <div className="font-semibold text-slate-700">{c.customerName}</div>
@@ -753,6 +763,7 @@ export function Zcanr030View({
       </div>
 
       <InstallmentPlanModal plan={selectedPlan} onClose={() => setSelectedPlan(null)} />
+      <DebtDetailModal target={selectedDetail} onClose={() => setSelectedDetail(null)} />
     </div>
   );
 }
