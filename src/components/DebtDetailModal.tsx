@@ -33,11 +33,11 @@ export function DebtDetailModal({ target, onClose }: DebtDetailModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 backdrop-blur-xs p-4 pt-10 sm:pt-14 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-fade-up max-h-[88vh] flex flex-col"
+        className="w-full max-w-2xl rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-fade-up max-h-[82vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -61,7 +61,7 @@ export function DebtDetailModal({ target, onClose }: DebtDetailModalProps) {
                 </span>
                 <span className="text-white/40">•</span>
                 <span className="font-extrabold text-amber-300 tabular-nums text-base">
-                  ฿{formatTHB(isR030 ? (target.displayAmount ?? r030!.overdueAmount) : n054!.amount)}
+                  {formatTHB(isR030 ? (target.displayAmount ?? r030!.overdueAmount) : n054!.amount)} บาท
                 </span>
               </div>
             </div>
@@ -88,7 +88,7 @@ export function DebtDetailModal({ target, onClose }: DebtDetailModalProps) {
               <InfoRow label="บัญชีแยกประเภท (GL)" value={r030.glAccount || '-'} mono />
               <InfoRow
                 label="ประเภทบิล (ปกติ / ปรับปรุง)"
-                value={`ปกติ ฿${formatTHB(r030.normalAmount || 0)} • ปรับปรุง ฿${formatTHB(r030.adjustedAmount || 0)}`}
+                value={`ปกติ ${formatTHB(r030.normalAmount || 0)} บาท • ปรับปรุง ${formatTHB(r030.adjustedAmount || 0)} บาท`}
               />
               <InfoRow
                 label="สถานะล็อค X / บัญชี 121"

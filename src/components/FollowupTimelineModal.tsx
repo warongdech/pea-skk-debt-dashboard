@@ -90,8 +90,14 @@ export function FollowupTimelineModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end bg-slate-900/45 backdrop-blur-xs">
-      <div className="w-full max-w-xl h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col animate-fade-up">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-end bg-slate-900/45 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-xl h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col animate-fade-up"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="px-6 py-5 bg-gradient-to-r from-violet-800 via-purple-700 to-teal-700 text-white flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -107,7 +113,7 @@ export function FollowupTimelineModal({
               </span>
               {target.amount > 0 && (
                 <span className="inline-flex items-center rounded-lg bg-amber-400/25 border border-amber-300/40 px-3 py-1 text-lg font-extrabold text-amber-200 tabular-nums">
-                  ฿{formatTHB(target.amount)}
+                  {formatTHB(target.amount)} บาท
                 </span>
               )}
             </div>

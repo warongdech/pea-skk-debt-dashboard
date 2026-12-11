@@ -12,11 +12,11 @@ export function InstallmentPlanModal({ plan, onClose }: InstallmentPlanModalProp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 backdrop-blur-xs p-4 pt-10 sm:pt-14 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-fade-up max-h-[88vh] flex flex-col"
+        className="w-full max-w-3xl rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-fade-up max-h-[82vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -55,22 +55,22 @@ export function InstallmentPlanModal({ plan, onClose }: InstallmentPlanModalProp
         {/* KPI Summary Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-6 py-4 bg-slate-50 border-b border-slate-200/80 text-xs">
           <div className="rounded-xl bg-white border border-slate-200 p-3">
-            <div className="text-[11px] text-slate-500">ยอดหนี้ตั้งต้น</div>
+            <div className="text-[11px] text-slate-500">ยอดหนี้ตั้งต้น (บาท)</div>
             <div className="mt-0.5 text-base font-extrabold text-slate-900 tabular-nums">
-              ฿{formatTHB(plan.originalAmount)}
+              {formatTHB(plan.originalAmount)}
             </div>
           </div>
           <div className="rounded-xl bg-white border border-slate-200 p-3">
-            <div className="text-[11px] text-slate-500">คงเหลือทั้งหมด</div>
+            <div className="text-[11px] text-slate-500">คงเหลือทั้งหมด (บาท)</div>
             <div className="mt-0.5 text-base font-extrabold text-indigo-800 tabular-nums">
-              ฿{formatTHB(plan.remainingAmount)}
+              {formatTHB(plan.remainingAmount)}
             </div>
             <div className="text-[10px] text-slate-500">ค้าง {formatInt(plan.totalUnpaidCount)} งวด</div>
           </div>
           <div className="rounded-xl bg-white border border-slate-200 p-3">
-            <div className="text-[11px] text-slate-500">ยอดเลยกำหนดชำระ</div>
+            <div className="text-[11px] text-slate-500">ยอดเลยกำหนดชำระ (บาท)</div>
             <div className={`mt-0.5 text-base font-extrabold tabular-nums ${plan.overdueAmount > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
-              ฿{formatTHB(plan.overdueAmount)}
+              {formatTHB(plan.overdueAmount)}
             </div>
             <div className="text-[10px] text-slate-500">เลยกำหนด {formatInt(plan.overdueCount)} งวด</div>
           </div>
