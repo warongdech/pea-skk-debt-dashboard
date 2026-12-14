@@ -639,6 +639,13 @@ export function Zcanr030View({
                         latestNote={latestNoteMap.get(`R030:${c.ca}`) ?? latestNoteMap.get(`CA:${c.ca}`)}
                         onClick={(e) => {
                           e.stopPropagation();
+                          const related =
+                            parsedBills.length > 1
+                              ? parsedBills.map((b, i) => ({
+                                  recordKey: b.docNo ? `R030:${c.ca}:${b.docNo}` : `R030:${c.ca}:B${i + 1}`,
+                                  label: `บิลเดือน ${b.month}${b.docNo ? ` (Doc: ${b.docNo})` : ''}`,
+                                }))
+                              : undefined;
                           onOpenFollowup({
                             recordKey: `R030:${c.ca}`,
                             reportType: 'ZCANR030',
@@ -647,8 +654,10 @@ export function Zcanr030View({
                             customerName: c.customerName,
                             officeCode: c.officeCode,
                             officeName: c.officeName,
-                            amount: c.overdueAmount,
+                            amount: getDisplayAmount(c),
                             subLabel: c.acctClass,
+                            relatedRecordKeys: related,
+                            defaultApplyAll: Boolean(related && related.length > 1),
                           });
                         }}
                       />
@@ -701,6 +710,13 @@ export function Zcanr030View({
                                 latestNote={latestNoteMap.get(billKey)}
                                 onClick={(e) => {
                                   e.stopPropagation();
+                                  const related =
+                                    parsedBills.length > 1
+                                      ? parsedBills.map((pb, i) => ({
+                                          recordKey: pb.docNo ? `R030:${c.ca}:${pb.docNo}` : `R030:${c.ca}:B${i + 1}`,
+                                          label: `บิลเดือน ${pb.month}${pb.docNo ? ` (Doc: ${pb.docNo})` : ''}`,
+                                        }))
+                                      : undefined;
                                   onOpenFollowup({
                                     recordKey: billKey,
                                     reportType: 'ZCANR030',
@@ -711,6 +727,8 @@ export function Zcanr030View({
                                     officeName: c.officeName,
                                     amount: b.amount,
                                     subLabel: `บิลเดือน ${b.month}${b.docNo ? ` (Doc: ${b.docNo})` : ''}`,
+                                    relatedRecordKeys: related,
+                                    defaultApplyAll: false,
                                   });
                                 }}
                               />

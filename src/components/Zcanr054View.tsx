@@ -770,8 +770,30 @@ export function Zcanr054View({
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-center text-[11px] text-slate-400">
-                        {isExpanded ? 'ซ่อน' : 'ดูรายการ'}
+                      <td className="py-2.5 px-3 text-center">
+                        <FollowupCellButton
+                          latestNote={latestNoteMap.get(`CA:${group.ca}`)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const related = group.items.map((it) => ({
+                              recordKey: `N054:${it.docNo || it.id}`,
+                              label: `Doc: ${it.docNo || it.id}`,
+                            }));
+                            onOpenFollowup({
+                              recordKey: related[0].recordKey,
+                              reportType: 'ZCANR054',
+                              category: 'other',
+                              ca: group.ca,
+                              customerName: group.customerName,
+                              officeCode: group.officeCode,
+                              officeName: group.officeName,
+                              amount: group.totalAmount,
+                              subLabel: `รวม ${group.items.length} เอกสาร`,
+                              relatedRecordKeys: related,
+                              defaultApplyAll: true,
+                            });
+                          }}
+                        />
                       </td>
                     </tr>
 
@@ -832,6 +854,10 @@ export function Zcanr054View({
                               latestNote={latestNoteMap.get(`N054:${r.docNo || r.id}`)}
                               onClick={(e) => {
                                 e.stopPropagation();
+                                const related = group.items.map((it) => ({
+                                  recordKey: `N054:${it.docNo || it.id}`,
+                                  label: `Doc: ${it.docNo || it.id}`,
+                                }));
                                 onOpenFollowup({
                                   recordKey: `N054:${r.docNo || r.id}`,
                                   reportType: 'ZCANR054',
@@ -841,7 +867,9 @@ export function Zcanr054View({
                                   officeCode: r.officeCode,
                                   officeName: r.officeName,
                                   amount: r.amount,
-                                  subLabel: r.controlAcctName,
+                                  subLabel: `Doc: ${r.docNo || r.id}`,
+                                  relatedRecordKeys: related,
+                                  defaultApplyAll: false,
                                 });
                               }}
                             />

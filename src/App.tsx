@@ -212,15 +212,27 @@ export default function App() {
     status: FollowupStatus;
     note: string;
     promiseDate: string;
+    targetRecordKeys?: string[];
   }) => {
     if (!activeFollowupTarget || !employee) return;
     if (!canEditCustomerByArea(employee, activeFollowupTarget.officeCode)) {
       showToast('ไม่สามารถบันทึกข้าม Business Area ได้');
       return;
     }
-    const newNote: FollowupNote = {
-      id: `FN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      recordKey: activeFollowupTarget.recordKey,
+    const keysToSave =
+      payload.targetRecordKeys && payload.targetRecordKeys.length > 0
+        ? Array.from(new Set(payload.targetRecordKeys))
+        : [activeFollowupTarget.recordKey];
+
+    const nowIso = new Date().toISOString();
+    const deptText =
+      employee.position && employee.position !== 'พนักงาน กฟภ.'
+        ? `${employee.position} (${employee.department})`
+        : employee.department;
+
+    const newNotes: FollowupNote[] = keysToSave.map((rk, idx) => ({
+      id: `FN-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      recordKey: rk,
       reportType: activeFollowupTarget.reportType,
       category: activeFollowupTarget.category,
       ca: activeFollowupTarget.ca,
@@ -232,21 +244,22 @@ export default function App() {
       promiseDate: payload.promiseDate,
       employeeId: employee.employeeId,
       employeeName: employee.fullName,
-      department:
-        employee.position && employee.position !== 'พนักงาน กฟภ.'
-          ? `${employee.position} (${employee.department})`
-          : employee.department,
-      createdAt: new Date().toISOString(),
-    };
+      department: deptText,
+      createdAt: nowIso,
+    }));
 
-    const next = [...followupNotes, newNote];
+    const next = [...followupNotes, ...newNotes];
     setFollowupNotes(next);
     saveLocalFollowupNotes(next);
 
     // Confirmed sync to Google Sheets FOLLOWUP_NOTES tab
     try {
-      await pushFollowupNoteToSheet(sheetConfig, newNote);
-      showToast('บันทึกและซิงค์ผลการติดตามขึ้น Google Sheets เรียบร้อยแล้ว');
+      await Promise.all(newNotes.map((n) => pushFollowupNoteToSheet(sheetConfig, n)));
+      showToast(
+        newNotes.length > 1
+          ? `บันทึกและซิงค์ผลการติดตามครบทั้ง ${newNotes.length} เอกสารขึ้น Google Sheets เรียบร้อยแล้ว`
+          : 'บันทึกและซิงค์ผลการติดตามขึ้น Google Sheets เรียบร้อยแล้ว'
+      );
     } catch {
       showToast('บันทึกในเครื่องแล้ว (แต่ซิงค์ขึ้น Google Sheets ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต)');
     }
@@ -435,7 +448,7 @@ export default function App() {
       <footer className="border-t border-slate-200/70 bg-white/60 backdrop-blur-sm py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div>
-            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.12.0</span>
+            <strong className="text-slate-700">PEA Debt Hub สกลนคร</strong> • แผนกบริหารรายได้ค่าไฟฟ้า • <span className="font-mono">v1.13.0</span>
           </div>
           <div className="flex items-center gap-3">
             <span>แหล่งข้อมูล: {dataSourceLabel}</span>

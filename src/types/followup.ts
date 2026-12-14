@@ -71,6 +71,8 @@ export interface FollowupTarget {
   officeName: string;
   amount: number;
   subLabel?: string;
+  relatedRecordKeys?: { recordKey: string; label: string }[];
+  defaultApplyAll?: boolean;
 }
 
 export interface FollowupNote {
