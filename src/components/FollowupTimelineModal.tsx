@@ -86,11 +86,11 @@ export function FollowupTimelineModal({
   const [note, setNote] = useState('');
   const [promiseDate, setPromiseDate] = useState('');
   const [saving, setSaving] = useState(false);
-  const [applyAllDocs, setApplyAllDocs] = useState(false);
+  const [scopeChoice, setScopeChoice] = useState<'single' | 'all' | null>(null);
   const [confirmingSave, setConfirmingSave] = useState(false);
 
   useEffect(() => {
-    setApplyAllDocs(Boolean(target?.defaultApplyAll));
+    setScopeChoice(null);
     setConfirmingSave(false);
   }, [target]);
 
@@ -133,15 +133,17 @@ export function FollowupTimelineModal({
 
   const executeSave = async () => {
     if (!note.trim()) return;
+    if (hasMultipleDocs && !scopeChoice) return;
     setSaving(true);
     try {
       const targetRecordKeys =
-        hasMultipleDocs && applyAllDocs && target.relatedRecordKeys
+        hasMultipleDocs && scopeChoice === 'all' && target.relatedRecordKeys
           ? target.relatedRecordKeys.map((k) => k.recordKey)
           : [target.recordKey];
       await onAddNote({ status, note: note.trim(), promiseDate, targetRecordKeys });
       setNote('');
       setPromiseDate('');
+      setScopeChoice(null);
       setConfirmingSave(false);
     } finally {
       setSaving(false);
@@ -151,6 +153,7 @@ export function FollowupTimelineModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!note.trim()) return;
+    if (hasMultipleDocs && !scopeChoice) return;
     if (hasMultipleDocs && !confirmingSave) {
       setConfirmingSave(true);
       return;
@@ -168,7 +171,7 @@ export function FollowupTimelineModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-violet-800 via-purple-700 to-teal-700 text-white flex items-start justify-between gap-3 shrink-0">
+        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-violet-900 to-indigo-900 text-white flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-0.5 rounded-full">
               {target.reportType} • {target.officeName}
@@ -330,43 +333,6 @@ export function FollowupTimelineModal({
                     </div>
                   )}
 
-                  {/* Scope Selector when CA has > 1 doc/bill */}
-                  {hasMultipleDocs && target.relatedRecordKeys && (
-                    <div className="rounded-xl bg-violet-50/80 border border-violet-200 p-2.5 space-y-1.5">
-                      <div className="text-[11px] font-bold text-violet-950">
-                        ขอบเขตการบันทึก (CA นี้มี {target.relatedRecordKeys.length} รายการ):
-                      </div>
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-slate-800">
-                          <input
-                            type="radio"
-                            name="followupScope"
-                            checked={!applyAllDocs}
-                            onChange={() => {
-                              setApplyAllDocs(false);
-                              setConfirmingSave(false);
-                            }}
-                            className="accent-violet-700"
-                          />
-                          <span>เฉพาะรายการนี้ ({target.subLabel || target.recordKey})</span>
-                        </label>
-                        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-violet-900">
-                          <input
-                            type="radio"
-                            name="followupScope"
-                            checked={applyAllDocs}
-                            onChange={() => {
-                              setApplyAllDocs(true);
-                              setConfirmingSave(false);
-                            }}
-                            className="accent-violet-700"
-                          />
-                          <span>ทุกรายการของ CA นี้ (ทั้ง {target.relatedRecordKeys.length} รายการ)</span>
-                        </label>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Status Pills */}
                   <div className="flex flex-wrap gap-1.5">
                     {STATUS_LIST.map((st) => {
@@ -397,6 +363,43 @@ export function FollowupTimelineModal({
                     className="w-full rounded-2xl bg-slate-50 border border-slate-200 p-3 text-xs focus:bg-white focus:outline-none focus:border-violet-500 resize-none"
                   />
 
+                  {/* Scope Selector placed above Submit button — user must explicitly choose */}
+                  {hasMultipleDocs && target.relatedRecordKeys && (
+                    <div className="rounded-xl bg-slate-50 border border-violet-200/90 p-3 space-y-1.5">
+                      <div className="text-[11px] font-bold text-slate-800">
+                        เลือกขอบเขตการบันทึก (CA นี้มี {target.relatedRecordKeys.length} รายการ) <span className="text-rose-600">*</span>
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-3">
+                        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-slate-800">
+                          <input
+                            type="radio"
+                            name="followupScope"
+                            checked={scopeChoice === 'single'}
+                            onChange={() => {
+                              setScopeChoice('single');
+                              setConfirmingSave(false);
+                            }}
+                            className="accent-violet-800"
+                          />
+                          <span>เฉพาะรายการนี้ ({target.subLabel || target.recordKey})</span>
+                        </label>
+                        <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-violet-900">
+                          <input
+                            type="radio"
+                            name="followupScope"
+                            checked={scopeChoice === 'all'}
+                            onChange={() => {
+                              setScopeChoice('all');
+                              setConfirmingSave(false);
+                            }}
+                            className="accent-violet-800"
+                          />
+                          <span>ทุกรายการของ CA นี้ (ทั้ง {target.relatedRecordKeys.length} รายการ)</span>
+                        </label>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="inline-flex items-center gap-2 text-slate-600">
                       <Calendar className="w-3.5 h-3.5 text-amber-600" />
@@ -413,7 +416,7 @@ export function FollowupTimelineModal({
                       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 border border-amber-300 px-3 py-1.5">
                         <span className="text-[11px] font-bold text-amber-900">
                           ยืนยันบันทึกให้:{' '}
-                          {applyAllDocs
+                          {scopeChoice === 'all'
                             ? `ทุกรายการ (${target.relatedRecordKeys?.length || 1} รายการ)`
                             : `เฉพาะรายการนี้ (${target.subLabel || target.recordKey})`}
                         </span>
@@ -421,7 +424,7 @@ export function FollowupTimelineModal({
                           type="button"
                           disabled={saving}
                           onClick={executeSave}
-                          className="rounded-full bg-violet-700 hover:bg-violet-800 text-white px-3.5 py-1 text-[11px] font-bold cursor-pointer"
+                          className="rounded-full bg-violet-800 hover:bg-violet-900 text-white px-3.5 py-1 text-[11px] font-bold cursor-pointer"
                         >
                           {saving ? 'กำลังบันทึก...' : 'ยืนยันบันทึก'}
                         </button>
@@ -437,8 +440,8 @@ export function FollowupTimelineModal({
                     ) : (
                       <button
                         type="submit"
-                        disabled={saving || !note.trim()}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-700 to-purple-600 text-white px-5 py-2 text-xs font-semibold shadow-sm disabled:opacity-40 cursor-pointer"
+                        disabled={saving || !note.trim() || (hasMultipleDocs && !scopeChoice)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-slate-900 via-violet-900 to-indigo-900 hover:opacity-95 text-white px-5 py-2 text-xs font-semibold shadow-sm disabled:opacity-40 cursor-pointer"
                       >
                         <Send className="w-3.5 h-3.5" />
                         {saving ? 'กำลังบันทึก...' : 'บันทึกผลการติดตาม'}
