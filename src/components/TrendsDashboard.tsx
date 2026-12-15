@@ -35,13 +35,18 @@ export function TrendsDashboard({ store }: TrendsDashboardProps) {
   const otherPrevAmt = prev ? (prev.otherGeneralAmt ?? prev.otherDebtAmt) : null;
   const otherDelta = otherPrevAmt !== null ? otherLatestAmt - otherPrevAmt : null;
 
-  const over1yChartData = history.map((h) => ({
+  const fullMetricHistory = history.filter(
+    (h) => (h.elecPrivSmallAmt || 0) > 0 || (h.other1291Amt || 0) > 0
+  );
+  const hasEnoughRoundsForTrends = fullMetricHistory.length >= 2;
+
+  const over1yChartData = fullMetricHistory.map((h) => ({
     roundLabel: h.roundLabel,
     elecOver1Y: h.elecOver1YAmt || 0,
     otherOver1Y: h.otherOver1YAmt || 0,
   }));
 
-  const group4ChartData = history.map((h) => ({
+  const group4ChartData = fullMetricHistory.map((h) => ({
     roundLabel: h.roundLabel,
     privSmall: h.elecPrivSmallAmt || 0,
     privLarge: h.elecPrivLargeAmt || 0,
@@ -49,13 +54,13 @@ export function TrendsDashboard({ store }: TrendsDashboardProps) {
     stateEnt: h.elecStateEntAmt || 0,
   }));
 
-  const otherSplitChartData = history.map((h) => ({
+  const otherSplitChartData = fullMetricHistory.map((h) => ({
     roundLabel: h.roundLabel,
     generalY1Y4: h.otherGeneralAmt ?? h.otherDebtAmt,
     acct1291: h.other1291Amt || 0,
   }));
 
-  const opsChartData = history.map((h) => ({
+  const opsChartData = fullMetricHistory.map((h) => ({
     roundLabel: h.roundLabel,
     deposit019: h.elecDepositAmt || 0,
     elecInst001: h.elecInstallmentAmt || 0,
@@ -148,15 +153,33 @@ export function TrendsDashboard({ store }: TrendsDashboardProps) {
         </div>
       </div>
 
-      {/* 1. Electricity Existing vs New */}
-      <RoundHistoryTrendCard
-        title="1. แนวโน้มลูกหนี้ค่าไฟฟ้าค้างชำระรายรอบ (ลูกหนี้เดิม vs ลูกหนี้ใหม่)"
-        accentColor="violet"
-        history={history}
-        amountKey="elecOverdueAmt"
-        countKey="elecOverdueCA"
-        unitLabel="ราย"
-      />
+      {!hasEnoughRoundsForTrends ? (
+        <section className="glass-card rounded-3xl p-8 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-violet-100 text-violet-800 flex items-center justify-center mx-auto">
+            <TrendingUp className="w-6 h-6" />
+          </div>
+          <h2 className="text-base font-bold text-slate-900">
+            รอข้อมูลรอบถัดไปเพื่อเริ่มแสดงผลกราฟแนวโน้มเปรียบเทียบ
+          </h2>
+          <p className="text-xs text-slate-600 max-w-lg mx-auto leading-relaxed">
+            ระบบได้เตรียมโครงสร้างเก็บสถิติแนวโน้มแบบละเอียดครบทุกมิติไว้แล้ว (ผลงานปิดจบ, หนี้เกิน 1 ปี, 4 กลุ่มลูกค้า และแยกบัญชี 12910030)
+            เมื่อมีการอัปโหลดไฟล์ SAP ในรอบถัดไปจนครบอย่างน้อย <strong>2 รอบมาตรฐานเดียวกัน</strong> กราฟวิเคราะห์แนวโน้มจะแสดงผลอัตโนมัติทันทีครับ
+          </p>
+          <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 border border-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-700">
+            เก็บสถิติมาตรฐานใหม่แล้ว {fullMetricHistory.length} / 2 รอบ
+          </div>
+        </section>
+      ) : (
+        <>
+          {/* 1. Electricity Existing vs New */}
+          <RoundHistoryTrendCard
+            title="1. แนวโน้มลูกหนี้ค่าไฟฟ้าค้างชำระรายรอบ (ลูกหนี้เดิม vs ลูกหนี้ใหม่)"
+            accentColor="violet"
+            history={fullMetricHistory}
+            amountKey="elecOverdueAmt"
+            countKey="elecOverdueCA"
+            unitLabel="ราย"
+          />
 
       {/* 2 & 3. Two-column Trends */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -266,6 +289,8 @@ export function TrendsDashboard({ store }: TrendsDashboardProps) {
           </div>
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 }
