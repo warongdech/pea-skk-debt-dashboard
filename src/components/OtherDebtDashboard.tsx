@@ -34,7 +34,6 @@ import {
 } from '../utils/n054Classifier';
 import { exportRowsToExcel } from '../utils/exportExcel';
 import { AnimatedNumber } from './AnimatedNumber';
-import { RoundHistoryTrendCard } from './RoundHistoryTrendCard';
 import { RecentFollowupsCard } from './RecentFollowupsCard';
 import { Zcanr054View } from './Zcanr054View';
 import { Zcajr001View } from './Zcajr001View';
@@ -578,16 +577,6 @@ export function OtherDebtDashboard({
           </ResponsiveContainer>
         </div>
       </section>
-
-      {/* ROUND HISTORY TREND CARD */}
-      <RoundHistoryTrendCard
-        title="แนวโน้มลูกหนี้อื่นรายรอบ (ลูกหนี้เดิม vs ลูกหนี้ใหม่)"
-        accentColor="indigo"
-        history={store.history}
-        amountKey="otherDebtAmt"
-        countKey="otherDebtCount"
-        unitLabel="รายการ"
-      />
 
       {/* RECENT FOLLOW-UPS SUMMARY CARD */}
       <RecentFollowupsCard

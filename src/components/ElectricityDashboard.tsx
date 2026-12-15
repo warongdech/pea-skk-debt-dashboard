@@ -28,7 +28,6 @@ import type { FollowupNote, FollowupTarget } from '../types/followup';
 import { computeElectricityDelta } from '../utils/deltaEngine';
 import { formatCompactTHB, formatInt, formatPct, formatTHB } from '../utils/format';
 import { AnimatedNumber } from './AnimatedNumber';
-import { RoundHistoryTrendCard } from './RoundHistoryTrendCard';
 import { RecentFollowupsCard } from './RecentFollowupsCard';
 import { Zcanr030View } from './Zcanr030View';
 import { Zcair019View } from './Zcair019View';
@@ -706,16 +705,6 @@ export function ElectricityDashboard({
           </ResponsiveContainer>
         </div>
       </section>
-
-      {/* ROUND HISTORY TREND CARD */}
-      <RoundHistoryTrendCard
-        title="แนวโน้มลูกหนี้ค่าไฟฟ้าค้างชำระรายรอบ (ลูกหนี้เดิม vs ลูกหนี้ใหม่)"
-        accentColor="violet"
-        history={store.history}
-        amountKey="elecOverdueAmt"
-        countKey="elecOverdueCA"
-        unitLabel="ราย"
-      />
 
       {/* RECENT FOLLOW-UPS SUMMARY CARD */}
       <RecentFollowupsCard

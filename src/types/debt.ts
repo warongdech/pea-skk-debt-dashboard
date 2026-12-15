@@ -189,14 +189,24 @@ export interface SnapshotHistoryPoint {
   elecOverdueCA: number;
   elecExistingAmt?: number;
   elecNewAmt?: number;
+  elecClearedAmt?: number;
+  elecClearedCA?: number;
+  elecOver1YAmt?: number;
+  elecPrivSmallAmt?: number;
+  elecPrivLargeAmt?: number;
+  elecGovAmt?: number;
+  elecStateEntAmt?: number;
   elecGovLargeAmt: number;
   elecDepositAmt: number;
   elecInstallmentAmt: number;
   // Other Debt (Page 2)
   otherDebtAmt: number;
   otherDebtCount: number;
+  otherGeneralAmt?: number; // ไม่รวม 12910030 (Y1-Y4, ละเมิด, ไม่มีคำร้อง)
+  other1291Amt?: number; // เฉพาะบัญชี 12910030
   otherExistingAmt?: number;
   otherNewAmt?: number;
+  otherClearedAmt?: number;
   otherOver1YAmt: number;
   otherInstallmentAmt: number;
 }

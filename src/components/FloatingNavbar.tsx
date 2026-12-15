@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  TrendingUp,
   Upload,
   UserCheck,
   X,
@@ -15,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { EmployeeSession } from '../types/followup';
 
-export type MainPage = 'electricity' | 'normal' | 'adjusted' | 'other' | 'other1291' | 'history';
+export type MainPage = 'electricity' | 'normal' | 'adjusted' | 'other' | 'other1291' | 'trends' | 'history';
 
 interface FloatingNavbarProps {
   activePage: MainPage;
@@ -162,6 +163,20 @@ export function FloatingNavbar({
 
             <button
               type="button"
+              onClick={() => onPageChange('trends')}
+              title="ศูนย์วิเคราะห์แนวโน้มและผลงานลดหนี้รายรอบ"
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                activePage === 'trends'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-950 hover:bg-white/70'
+              }`}
+            >
+              <TrendingUp className={`w-3.5 h-3.5 ${activePage === 'trends' ? 'text-rose-300' : 'text-rose-600'}`} />
+              <span>แนวโน้ม</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onPageChange('history')}
               title="ค้นหาประวัติการติดตามหนี้ทั้งหมด (รวมหนี้ที่ปิดจบ/หายไปแล้ว)"
               className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
@@ -275,6 +290,7 @@ export function FloatingNavbar({
               { id: 'adjusted', label: 'ค่าไฟฟ้าปรับปรุง', icon: Zap },
               { id: 'other', label: 'ลูกหนี้อื่น (Y1–Y4)', icon: FileSpreadsheet },
               { id: 'other1291', label: 'ลูกหนี้อื่นจากการใช้กระแสไฟฟ้า', icon: FileSpreadsheet },
+              { id: 'trends', label: 'แนวโน้มสำคัญ', icon: TrendingUp },
               { id: 'history', label: 'ประวัติติดตาม', icon: History },
             ] as const
           ).map((item) => {

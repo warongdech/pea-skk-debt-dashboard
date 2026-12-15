@@ -45,21 +45,56 @@ export function buildHistoryPoint(
   snapshot: DebtSnapshot,
   previousSnapshot?: DebtSnapshot | null
 ): SnapshotHistoryPoint {
+  const activeR030 = snapshot.zcanr030Overdue.filter(
+    (r) => !r.isPostOffset121 && !r.dunningLocked && r.overdueAmount > 0
+  );
   const elecOverdueAmt =
-    Math.round(snapshot.zcanr030Overdue.reduce((s, r) => s + r.overdueAmount, 0) * 100) / 100;
+    Math.round(activeR030.reduce((s, r) => s + r.overdueAmount, 0) * 100) / 100;
+  const elecOver1YAmt =
+    Math.round(
+      activeR030.filter((r) => r.maxDaysOverdue > 365).reduce((s, r) => s + r.overdueAmount, 0) * 100
+    ) / 100;
+  const elecPrivSmallAmt =
+    Math.round(
+      activeR030.filter((r) => r.acctClass === 'เอกชน - รายย่อย').reduce((s, r) => s + r.overdueAmount, 0) * 100
+    ) / 100;
+  const elecPrivLargeAmt =
+    Math.round(
+      activeR030.filter((r) => r.acctClass === 'เอกชน - รายใหญ่').reduce((s, r) => s + r.overdueAmount, 0) * 100
+    ) / 100;
+  const elecGovAmt =
+    Math.round(
+      activeR030.filter((r) => r.acctClass.includes('ราชการ')).reduce((s, r) => s + r.overdueAmount, 0) * 100
+    ) / 100;
+  const elecStateEntAmt =
+    Math.round(
+      activeR030.filter((r) => r.acctClass.includes('รัฐวิสาหกิจ')).reduce((s, r) => s + r.overdueAmount, 0) * 100
+    ) / 100;
 
   let elecExistingAmt = elecOverdueAmt;
   let elecNewAmt = 0;
+  let elecClearedAmt = 0;
+  let elecClearedCA = 0;
   if (previousSnapshot && previousSnapshot.zcanr030Overdue.length > 0 && previousSnapshot.reportDate !== snapshot.reportDate) {
-    const prevCaSet = new Set(previousSnapshot.zcanr030Overdue.map((r) => r.ca));
+    const prevActive = previousSnapshot.zcanr030Overdue.filter((r) => !r.isPostOffset121 && !r.dunningLocked && r.overdueAmount > 0);
+    const prevCaSet = new Set(prevActive.map((r) => r.ca));
+    const currCaSet = new Set(activeR030.map((r) => r.ca));
     let ex = 0;
     let nw = 0;
-    for (const r of snapshot.zcanr030Overdue) {
+    for (const r of activeR030) {
       if (prevCaSet.has(r.ca)) ex += r.overdueAmount;
       else nw += r.overdueAmount;
     }
+    let clr = 0;
+    for (const p of prevActive) {
+      if (!currCaSet.has(p.ca)) {
+        clr += p.overdueAmount;
+        elecClearedCA++;
+      }
+    }
     elecExistingAmt = Math.round(ex * 100) / 100;
     elecNewAmt = Math.round(nw * 100) / 100;
+    elecClearedAmt = Math.round(clr * 100) / 100;
   }
 
   const elecGovLargeAmt =
@@ -76,26 +111,37 @@ export function buildHistoryPoint(
         .filter((p) => p.category === 'electricity')
         .reduce((s, p) => s + p.remainingAmount, 0) * 100
     ) / 100;
-  const otherDebtAmt =
-    Math.round(snapshot.zcanr054.reduce((s, r) => s + r.amount, 0) * 100) / 100;
+  const otherGeneralRows = snapshot.zcanr054.filter((r) => r.controlAcctCode !== '12910030');
+  const other1291Rows = snapshot.zcanr054.filter((r) => r.controlAcctCode === '12910030');
+  const otherGeneralAmt = Math.round(otherGeneralRows.reduce((s, r) => s + r.amount, 0) * 100) / 100;
+  const other1291Amt = Math.round(other1291Rows.reduce((s, r) => s + r.amount, 0) * 100) / 100;
+  const otherDebtAmt = Math.round((otherGeneralAmt + other1291Amt) * 100) / 100;
 
-  let otherExistingAmt = otherDebtAmt;
+  let otherExistingAmt = otherGeneralAmt;
   let otherNewAmt = 0;
+  let otherClearedAmt = 0;
   if (previousSnapshot && previousSnapshot.zcanr054.length > 0 && previousSnapshot.reportDate !== snapshot.reportDate) {
-    const prevDocSet = new Set(previousSnapshot.zcanr054.map((r) => r.docNo || r.id));
+    const prevGen = previousSnapshot.zcanr054.filter((r) => r.controlAcctCode !== '12910030');
+    const prevDocSet = new Set(prevGen.map((r) => r.docNo || r.id));
+    const currDocSet = new Set(otherGeneralRows.map((r) => r.docNo || r.id));
     let ex = 0;
     let nw = 0;
-    for (const r of snapshot.zcanr054) {
+    for (const r of otherGeneralRows) {
       if (prevDocSet.has(r.docNo || r.id)) ex += r.amount;
       else nw += r.amount;
     }
+    let clr = 0;
+    for (const p of prevGen) {
+      if (!currDocSet.has(p.docNo || p.id)) clr += p.amount;
+    }
     otherExistingAmt = Math.round(ex * 100) / 100;
     otherNewAmt = Math.round(nw * 100) / 100;
+    otherClearedAmt = Math.round(clr * 100) / 100;
   }
 
   const otherOver1YAmt =
     Math.round(
-      snapshot.zcanr054.filter((r) => r.daysOverdue > 365).reduce((s, r) => s + r.amount, 0) * 100
+      otherGeneralRows.filter((r) => r.daysOverdue > 365).reduce((s, r) => s + r.amount, 0) * 100
     ) / 100;
   const otherInstallmentAmt =
     Math.round(
@@ -108,16 +154,26 @@ export function buildHistoryPoint(
     roundDate: snapshot.reportDate,
     roundLabel: snapshot.reportDateThai.replace('25', ''),
     elecOverdueAmt,
-    elecOverdueCA: snapshot.zcanr030Overdue.length,
+    elecOverdueCA: activeR030.length,
     elecExistingAmt,
     elecNewAmt,
+    elecClearedAmt,
+    elecClearedCA,
+    elecOver1YAmt,
+    elecPrivSmallAmt,
+    elecPrivLargeAmt,
+    elecGovAmt,
+    elecStateEntAmt,
     elecGovLargeAmt,
     elecDepositAmt,
     elecInstallmentAmt,
     otherDebtAmt,
-    otherDebtCount: snapshot.zcanr054.length,
+    otherDebtCount: otherGeneralRows.length,
+    otherGeneralAmt,
+    other1291Amt,
     otherExistingAmt,
     otherNewAmt,
+    otherClearedAmt,
     otherOver1YAmt,
     otherInstallmentAmt,
   };
