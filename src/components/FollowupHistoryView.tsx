@@ -49,10 +49,14 @@ export function FollowupHistoryView({
   // Build active CA set from current round to detect cleared/disappeared debts
   const activeCaSet = useMemo(() => {
     const set = new Set<string>();
-    for (const r of store.current.zcanr030Overdue) set.add(r.ca);
-    for (const r of store.current.zcair019) set.add(r.ca);
-    for (const r of store.current.zcanr054) set.add(r.ca);
-    for (const p of store.current.zcajr001Plans) set.add(p.ca);
+    const addCa = (ca: unknown) => {
+      const normalized = String(ca ?? '').trim();
+      if (normalized) set.add(normalized);
+    };
+    for (const r of store.current.zcanr030Overdue) addCa(r.ca);
+    for (const r of store.current.zcair019) addCa(r.ca);
+    for (const r of store.current.zcanr054) addCa(r.ca);
+    for (const p of store.current.zcajr001Plans) addCa(p.ca);
     return set;
   }, [store]);
 
@@ -64,7 +68,7 @@ export function FollowupHistoryView({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return sortedNotes.filter((n) => {
-      const isCleared = !activeCaSet.has(n.ca);
+      const isCleared = !activeCaSet.has(String(n.ca ?? '').trim());
       if (presenceFilter === 'ACTIVE' && isCleared) return false;
       if (presenceFilter === 'CLEARED' && !isCleared) return false;
       if (statusFilter !== 'ALL' && n.status !== statusFilter) return false;
@@ -80,7 +84,7 @@ export function FollowupHistoryView({
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   const clearedCount = useMemo(
-    () => notes.filter((n) => !activeCaSet.has(n.ca)).length,
+    () => notes.filter((n) => !activeCaSet.has(String(n.ca ?? '').trim())).length,
     [notes, activeCaSet]
   );
 
@@ -103,7 +107,7 @@ export function FollowupHistoryView({
             exportRowsToExcel(
               filtered.map((n) => ({
                 'วันเวลาบันทึก': formatThaiDateTime(n.createdAt),
-                'สถานะหนี้ปัจจุบัน': activeCaSet.has(n.ca) ? 'ยังค้างในรอบปัจจุบัน' : 'หนี้ปิดจบ/หายไปแล้ว',
+                'สถานะหนี้ปัจจุบัน': activeCaSet.has(String(n.ca ?? '').trim()) ? 'ยังค้างในรอบปัจจุบัน' : 'หนี้ปิดจบ/หายไปแล้ว',
                 'รายงาน': n.reportType,
                 'อ้างอิง (Key/Doc)': n.recordKey,
                 'CA': n.ca,
@@ -234,7 +238,7 @@ export function FollowupHistoryView({
                 </tr>
               ) : (
                 paged.map((n) => {
-                  const isCleared = !activeCaSet.has(n.ca);
+                  const isCleared = !activeCaSet.has(String(n.ca ?? '').trim());
                   const stMeta = FOLLOWUP_STATUSES[n.status] || FOLLOWUP_STATUSES.other;
                   return (
                     <tr

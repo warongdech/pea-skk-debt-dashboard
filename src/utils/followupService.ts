@@ -48,7 +48,14 @@ export async function fetchFollowupNotesFromSheet(config: GoogleSheetConfig): Pr
     }
     if (!res.ok) return [];
     const data = await res.json();
-    return Array.isArray(data.notes) ? (data.notes as FollowupNote[]) : [];
+    if (!Array.isArray(data.notes)) return [];
+    return (data.notes as FollowupNote[]).map((n) => ({
+      ...n,
+      ca: String(n.ca ?? '').trim(),
+      recordKey: String(n.recordKey ?? '').trim(),
+      officeCode: String(n.officeCode ?? '').trim(),
+      employeeId: String(n.employeeId ?? '').trim(),
+    }));
   }
 
   if (config.mode === 'sheet_id' && config.sheetUrlOrId.trim()) {
