@@ -799,7 +799,11 @@ export function Zcanr054View({
 
                     {isExpanded &&
                       group.items.map((r) => (
-                        <tr key={r.id} className="bg-slate-50/70 hover:bg-violet-50/40 transition-colors">
+                        <tr
+                          key={r.id}
+                          onClick={() => setSelectedDetail({ kind: 'n054', item: r })}
+                          className="bg-slate-50/70 hover:bg-indigo-100/75 transition-colors cursor-pointer"
+                        >
                           <td className="py-2 px-3 pl-6 text-[11px] text-slate-400 whitespace-nowrap">↳</td>
                           <td className="py-2 px-3 text-[11px] text-slate-500 font-mono whitespace-nowrap">{r.ca}</td>
                           <td className="py-2 px-3 text-[11px] text-slate-500 truncate max-w-[200px]">{r.customerName}</td>
@@ -812,12 +816,29 @@ export function Zcanr054View({
                           <td className="py-2 px-3 max-w-[180px]">
                             <div className="text-slate-800 truncate" title={r.description}>{r.description || '-'}</div>
                             <div className="text-[10px] text-slate-400 font-mono">Doc: {r.docNo}</div>
-                            {r.installmentDoc && (
-                              <div className="mt-0.5 text-[10px] font-semibold text-indigo-700">
-                                ผ่อนพ่วง: {r.installmentDoc}
-                                {planByDoc.get(r.installmentDoc) ? ` (${planByDoc.get(r.installmentDoc)!.totalUnpaidCount} งวด)` : ''}
-                              </div>
-                            )}
+                            {r.installmentDoc && (() => {
+                              const linkedPlan = planByDoc.get(r.installmentDoc);
+                              if (linkedPlan) {
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedPlan(linkedPlan);
+                                    }}
+                                    className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[10px] font-bold text-indigo-800 transition-colors cursor-pointer"
+                                    title="คลิกดูรายละเอียดตารางงวดผ่อนชำระ"
+                                  >
+                                    ผ่อนพ่วง: {r.installmentDoc} ({linkedPlan.totalUnpaidCount} งวด)
+                                  </button>
+                                );
+                              }
+                              return (
+                                <div className="mt-0.5 text-[10px] font-semibold text-indigo-700">
+                                  ผ่อนพ่วง: {r.installmentDoc}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="py-2 px-3 text-right tabular-nums font-semibold text-slate-800 whitespace-nowrap">
                             {formatTHB(r.amount)}
